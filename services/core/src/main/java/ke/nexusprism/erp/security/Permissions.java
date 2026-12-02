@@ -2,7 +2,13 @@ package ke.nexusprism.erp.security;
 
 import java.util.List;
 
-/** Permission codes carried in the JWT and checked with {@code hasAuthority(...)}. */
+/**
+ * Permission codes carried in the JWT and checked with {@code hasAuthority(...)}.
+ *
+ * <p>Built-in roles are seeded from {@link #ALL} and {@link #READ_ONLY} for new tenants.
+ * When a permission is added here, a migration must also grant it to the existing
+ * built-in roles (see {@code migration_grant_role_permissions} in V2).
+ */
 public final class Permissions {
 
     public static final String USERS_READ = "users.read";
@@ -12,10 +18,19 @@ public final class Permissions {
     public static final String ROLES_READ = "roles.read";
     public static final String AUDIT_READ = "audit.read";
 
-    public static final List<String> ALL =
-            List.of(USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ);
+    /** View the chart of accounts, journals and financial reports. */
+    public static final String ACCOUNTING_READ = "accounting.read";
+    /** Post and reverse manual journal entries. */
+    public static final String ACCOUNTING_POST = "accounting.post";
+    /** Maintain the chart of accounts, business lines and lock dates. */
+    public static final String ACCOUNTING_MANAGE = "accounting.manage";
 
-    public static final List<String> READ_ONLY = List.of(USERS_READ, ENTITIES_READ, ROLES_READ);
+    public static final List<String> ALL = List.of(
+            USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
+            ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE);
+
+    public static final List<String> READ_ONLY = List.of(
+            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ);
 
     private Permissions() {
     }

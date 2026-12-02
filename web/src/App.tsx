@@ -1,15 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { api, type LegalEntity, type Me, type UserSummary } from './api';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, client, type LegalEntity, type Me } from './api';
+import { useRoute } from './hooks';
+import { SessionContext, type Session } from './session';
+import { Overview } from './pages/Overview';
+import { AccountingPage } from './pages/accounting/AccountingPage';
 
 const TOKEN_KEY = 'nexusprism.token';
+const ENTITY_KEY = 'nexusprism.entity';
+
+/** The portal's sections. A section shows only to users holding its permission. */
+const SECTIONS: { key: string; label: string; permission?: string; render: (sub: string | undefined) => ReactNode }[] = [
+  { key: 'overview', label: 'Overview', render: () => <Overview /> },
+  { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
+];
 
 export function App() {
   const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
 
-  const signOut = () => {
+  const signOut = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken(null);
-  };
+  }, []);
 
   if (!token) {
     return (
@@ -21,7 +32,7 @@ export function App() {
       />
     );
   }
-  return <Overview token={token} onSignOut={signOut} />;
+  return <Shell token={token} onSignOut={signOut} />;
 }
 
 function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
@@ -48,7 +59,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   return (
     <main className="card narrow">
       <img className="login-logo" src="/logo-full.png" alt="NexusPrism ERP — Manage your enterprise" />
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className="stack">
         <label>
           Organisation
           <input value={tenant} onChange={(e) => setTenant(e.target.value)} placeholder="e.g. pollux-group" required />
@@ -71,24 +82,31 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   );
 }
 
-function Overview({ token, onSignOut }: { token: string; onSignOut: () => void }) {
+function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
+  const http = useMemo(() => client(token), [token]);
   const [me, setMe] = useState<Me | null>(null);
   const [entities, setEntities] = useState<LegalEntity[]>([]);
-  const [users, setUsers] = useState<UserSummary[]>([]);
+  const [entityId, setEntityId] = useState<string | null>(() => localStorage.getItem(ENTITY_KEY));
+  const [entitiesVersion, setEntitiesVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [route, navigate] = useRoute();
 
   useEffect(() => {
     (async () => {
       try {
-        const profile = await api.me(token);
+        const profile = await http.get<Me>('/api/v1/me');
         setMe(profile);
-        if (profile.permissions.includes('entities.read')) setEntities(await api.legalEntities(token));
-        if (profile.permissions.includes('users.read')) setUsers(await api.users(token));
+        if (profile.permissions.includes('entities.read')) {
+          setEntities(await http.get<LegalEntity[]>('/api/v1/legal-entities'));
+        }
       } catch (err) {
-        setError((err as Error).message);
+        if (err instanceof ApiError && err.status === 401) onSignOut();
+        else setError((err as Error).message);
       }
     })();
-  }, [token]);
+  }, [http, entitiesVersion, onSignOut]);
+
+  const entity = entities.find((e) => e.id === entityId) ?? entities[0] ?? null;
 
   if (error) {
     return (
@@ -100,58 +118,73 @@ function Overview({ token, onSignOut }: { token: string; onSignOut: () => void }
   }
   if (!me) return <main className="card">Loading…</main>;
 
+  const can = (p: string) => me.permissions.includes(p);
+  const session: Session = {
+    api: http,
+    me,
+    entities,
+    entity,
+    can,
+    refreshEntities: () => setEntitiesVersion((v) => v + 1),
+  };
+  const visible = SECTIONS.filter((s) => !s.permission || can(s.permission));
+  const section = visible.find((s) => s.key === route[0]) ?? visible[0];
+
   return (
-    <main className="card">
-      <header>
-        <div className="brand">
-          <img src="/logo-mark.png" alt="" />
-          <div>
-            <h1>NEXUSPRISM ERP</h1>
-            <p>Signed in as {me.user.fullName}</p>
+    <SessionContext.Provider value={session}>
+      <div className="app">
+        <header className="topbar">
+          <div className="brand">
+            <img src="/logo-mark.png" alt="" />
+            <div>
+              <h1>NEXUSPRISM ERP</h1>
+              <p>Signed in as {me.user.fullName}</p>
+            </div>
           </div>
-        </div>
-        <button className="secondary" onClick={onSignOut}>Sign out</button>
-      </header>
-
-      <section>
-        <h2>Companies</h2>
-        <table>
-          <thead>
-            <tr><th>Code</th><th>Name</th><th>Tax PIN</th><th>Currency</th><th>Country</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            {entities.map((e) => (
-              <tr key={e.id}>
-                <td>{e.code}</td><td>{e.name}</td><td>{e.taxPin ?? '—'}</td><td>{e.baseCurrency}</td><td>{e.countryCode}</td><td><StatusTag status={e.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section>
-        <h2>Users</h2>
-        <table>
-          <thead>
-            <tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.fullName}</td><td>{u.email}</td><td>{u.roles.map((r) => <RoleTag key={r} role={r} />)}</td><td><StatusTag status={u.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </main>
+          <div className="topbar-actions">
+            {entities.length > 0 && (
+              <label className="entity-picker">
+                Company
+                <select
+                  value={entity?.id ?? ''}
+                  onChange={(e) => {
+                    localStorage.setItem(ENTITY_KEY, e.target.value);
+                    setEntityId(e.target.value);
+                  }}
+                >
+                  {entities.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button className="secondary" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </header>
+        <nav className="mainnav">
+          {visible.map((s) => (
+            <a key={s.key} href={`#/${s.key}`} className={s === section ? 'active' : ''}>
+              {s.label}
+            </a>
+          ))}
+        </nav>
+        <main className="content" key={`${section.key}-${entity?.id ?? ''}`}>
+          {section.render(route[1])}
+        </main>
+      </div>
+      <RouteFix route={route} navigate={navigate} />
+    </SessionContext.Provider>
   );
 }
 
-function RoleTag({ role }: { role: string }) {
-  return <span className={`tag ${role === 'ADMIN' ? 'tag-admin' : 'tag-viewer'}`}>{role}</span>;
-}
-
-function StatusTag({ status }: { status: string }) {
-  return <span className={`tag ${status === 'ACTIVE' ? 'tag-active' : 'tag-other'}`}>{status}</span>;
+/** Normalises an empty hash to the first section so links and reloads behave. */
+function RouteFix({ route, navigate }: { route: string[]; navigate: (p: string) => void }) {
+  useEffect(() => {
+    if (route.length === 0) navigate('overview');
+  }, [route, navigate]);
+  return null;
 }

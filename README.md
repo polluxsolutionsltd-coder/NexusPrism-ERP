@@ -5,8 +5,9 @@ projects, IoT hardware, bespoke software delivery, and post-installation support
 built as a multi-tenant SaaS product. Pollux Solutions and Millenium Instrumentation are
 the first tenant, with one legal entity each.
 
-> **Status:** Phase 0 (foundations). Tenants, companies, users, roles, sign-in and the
-> audit log are in place. Business modules start in Phase 1. See [docs/architecture.md](docs/architecture.md).
+> **Status:** Phase 1 (sell, buy, account) in progress. Phase 0 delivered tenants,
+> companies, users, roles, sign-in and the audit log. See [docs/architecture.md](docs/architecture.md)
+> and [docs/phase-1.md](docs/phase-1.md).
 
 ## Repository layout
 

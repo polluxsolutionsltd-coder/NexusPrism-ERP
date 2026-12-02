@@ -54,6 +54,8 @@ public class TenantProvisioningService {
                     .param("fyStart", request.fiscalYearStartMonth())
                     .update();
 
+            jdbc.sql("SELECT seed_default_business_lines(:tenant)").param("tenant", tenantId)
+                    .query((rs, n) -> 1).single();
             var entity = entities.insert(request.legalEntity().code(), request.legalEntity().name(),
                     request.legalEntity().taxPin(), request.baseCurrency(), request.countryCode());
             UUID adminRoleId = roles.seedSystemRoles();
