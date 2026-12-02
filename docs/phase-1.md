@@ -163,3 +163,39 @@ has only been tested against a local stub, not the KRA sandbox. Device initialis
 (which issues the communication key), item registration and stock messages are done
 outside the ERP for now, and the default item class, packaging and unit codes should be
 checked against KRA's code tables for each company's goods and services.
+
+## Intercompany
+
+Pollux and Millenium trade with each other, so each company is set up as a customer and a
+supplier of the group (**Group → Link group companies**, or link an existing customer or
+supplier record to a company). With the link in place:
+
+- **Invoices**: an invoice to a group company posts to "Due from group companies" (1150)
+  and intercompany revenue (4900) instead of trade receivables and sales. It still goes to
+  KRA eTIMS like any other invoice.
+- **Matching bills**: posting it creates a draft bill in the buyer's books, from the
+  seller, with the same lines, amounts, currency and due date, linked to the invoice. The
+  buyer chooses expense or asset accounts and posts it to "Due to group companies" (2050)
+  and intercompany charges (6900) by default. A linked bill cannot be posted if its total
+  or currency no longer match the invoice. A cancelled matching bill can be created again
+  from the reconciliation.
+- **Credit notes**: crediting a group invoice credits the buyer's posted bill in the same
+  transaction, reversing VAT input and the bill's accounts in proportion. The credit note
+  is refused while the buyer's bill is still a draft, or if the buyer has already paid more
+  than the credit leaves.
+- **Settlement**: the buyer records an ordinary supplier payment and the seller an ordinary
+  receipt.
+- **Reconciliation** (**Group**): per pair of companies and currency, what the seller says
+  is owed against what the buyer says it owes, and the documents behind any difference:
+  invoices with no bill or an unposted bill, payments recorded on one side only, and bills
+  keyed in by hand from a group company.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/intercompany/companies` | `sales.read`, `purchasing.read` or `accounting.read` |
+| POST | `/intercompany/setup` | `sales.manage` and `purchasing.manage` |
+| POST | `/intercompany/invoices/{invoiceId}/bill` | `purchasing.manage` |
+| GET | `/intercompany/reconciliation` | `accounting.read` |
+
+Not yet included: consolidated group reports with intercompany eliminations, which need
+the balances above by counterparty in the ledger and come with group reporting.

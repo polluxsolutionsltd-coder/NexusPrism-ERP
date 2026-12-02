@@ -35,7 +35,10 @@ export interface BillHeader {
   taxTotal: number;
   total: number;
   amountPaid: number;
+  amountCredited: number;
   balanceDue: number;
+  sourceInvoiceId: string | null;
+  sourceInvoiceNumber: string | null;
 }
 
 export interface Bill {

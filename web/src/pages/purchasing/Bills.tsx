@@ -120,6 +120,8 @@ function BillDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             <div><span>Status</span><StatusTag status={billStatus(h)} /></div>
             <div><span>Currency</span>{h.currency}{Number(h.exchangeRate) !== 1 && ` at ${Number(h.exchangeRate)}`}</div>
             {h.purchaseOrderNumber && <div><span>Purchase order</span>{h.purchaseOrderNumber}</div>}
+            {h.sourceInvoiceNumber && <div><span>Group invoice</span>{h.sourceInvoiceNumber} <span className="tag tone-info">intercompany</span></div>}
+            {Number(h.amountCredited) > 0 && <div><span>Credited</span>{money(h.amountCredited)}</div>}
             {h.status === 'POSTED' && <div><span>Balance due</span><strong>{money(h.balanceDue)}</strong></div>}
           </div>
           <LinesTable lines={bill.data.lines} currency={h.currency} subtotal={h.subtotal} taxTotal={h.taxTotal} total={h.total} businessLines={businessLines.data ?? []} />

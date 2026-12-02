@@ -55,6 +55,14 @@ public class SupplierBillService {
     }
 
     public UUID createDraft(BillInput in) {
+        return createDraft(in, null, null);
+    }
+
+    /**
+     * Creates a draft bill. {@code sourceEntityId} and {@code sourceInvoiceId} are set when the
+     * bill mirrors another group company's sales invoice.
+     */
+    public UUID createDraft(BillInput in, UUID sourceEntityId, UUID sourceInvoiceId) {
         var entity = entities.require(in.entityId());
         var supplier = SupplierController.find(jdbc, in.supplierId());
         if (!supplier.isActive()) {
@@ -65,9 +73,9 @@ public class SupplierBillService {
         jdbc.sql("""
                 INSERT INTO supplier_bills (id, tenant_id, legal_entity_id, number, supplier_id, supplier_invoice_number,
                     bill_date, due_date, currency, exchange_rate, purchase_order_id, notes, subtotal, tax_total, total,
-                    created_by)
+                    created_by, source_entity_id, source_invoice_id)
                 VALUES (:id, :tenant, :entity, :number, :supplier, :supplierNumber, :date, :due, :currency, :rate,
-                    :po, :notes, :subtotal, :tax, :total, :user)
+                    :po, :notes, :subtotal, :tax, :total, :user, :sourceEntity, :sourceInvoice)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -85,6 +93,8 @@ public class SupplierBillService {
                 .param("tax", v.totals().taxTotal())
                 .param("total", v.totals().total())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("sourceEntity", sourceEntityId)
+                .param("sourceInvoice", sourceInvoiceId)
                 .update();
         insertLines(id, in.entityId(), v.totals().lines());
         return id;
@@ -135,6 +145,18 @@ public class SupplierBillService {
         boolean intercompany = supplier.internalEntityId() != null;
         if (intercompany && supplier.internalEntityId().equals(bill.legalEntityId())) {
             throw unprocessable("A company cannot be billed by itself");
+        }
+        if (bill.sourceInvoiceId() != null) {
+            // A bill created from a group company's invoice must still agree with it.
+            var source = jdbc.sql("SELECT number, currency, total FROM sales_invoices WHERE id = :id")
+                    .param("id", bill.sourceInvoiceId())
+                    .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getBigDecimal(3)})
+                    .single();
+            if (!bill.currency().equals(source[1]) || bill.total().compareTo((BigDecimal) source[2]) != 0) {
+                throw unprocessable("This bill no longer matches " + source[0] + " (" + source[1] + " "
+                        + ((BigDecimal) source[2]).toPlainString() + "). Change the lines back, or ask the seller "
+                        + "for a credit note.");
+            }
         }
         UUID payable = accounts.requireSystem(bill.legalEntityId(), intercompany ? "IC_PAYABLE" : "AP").id();
         UUID defaultExpense = accounts.requireSystem(bill.legalEntityId(),
@@ -191,7 +213,8 @@ public class SupplierBillService {
             String supplierInvoiceNumber, LocalDate billDate, LocalDate dueDate, String currency,
             BigDecimal exchangeRate, String status, UUID purchaseOrderId, String purchaseOrderNumber, String notes,
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid, BigDecimal balanceDue,
-            UUID payableAccountId, UUID journalEntryId, OffsetDateTime postedAt, OffsetDateTime createdAt) {
+            UUID payableAccountId, UUID journalEntryId, OffsetDateTime postedAt, OffsetDateTime createdAt,
+            UUID sourceEntityId, UUID sourceInvoiceId, String sourceInvoiceNumber, BigDecimal amountCredited) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
@@ -207,10 +230,12 @@ public class SupplierBillService {
                    b.bill_date, b.due_date, b.currency, b.exchange_rate, b.status, b.purchase_order_id,
                    po.number AS purchase_order_number, b.notes, b.subtotal, b.tax_total, b.total, b.amount_paid,
                    CASE WHEN b.status = 'POSTED' THEN b.total - b.amount_paid - b.amount_credited ELSE 0 END AS balance_due,
-                   b.payable_account_id, b.journal_entry_id, b.posted_at, b.created_at
+                   b.payable_account_id, b.journal_entry_id, b.posted_at, b.created_at,
+                   b.source_entity_id, b.source_invoice_id, si.number AS source_invoice_number, b.amount_credited
             FROM supplier_bills b
             JOIN suppliers s ON s.id = b.supplier_id
             LEFT JOIN purchase_orders po ON po.id = b.purchase_order_id
+            LEFT JOIN sales_invoices si ON si.id = b.source_invoice_id
             """;
 
     public Header header(UUID id, boolean forUpdate) {

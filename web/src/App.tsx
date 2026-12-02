@@ -6,6 +6,7 @@ import { Overview } from './pages/Overview';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { SalesPage } from './pages/sales/SalesPage';
 import { PurchasingPage } from './pages/purchasing/PurchasingPage';
+import { IntercompanyPage } from './pages/intercompany/IntercompanyPage';
 
 const TOKEN_KEY = 'nexusprism.token';
 const ENTITY_KEY = 'nexusprism.entity';
@@ -16,6 +17,7 @@ const SECTIONS: { key: string; label: string; permission?: string; render: (sub:
   { key: 'sales', label: 'Sales', permission: 'sales.read', render: (sub) => <SalesPage sub={sub} /> },
   { key: 'purchasing', label: 'Purchasing', permission: 'purchasing.read', render: (sub) => <PurchasingPage sub={sub} /> },
   { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
+  { key: 'group', label: 'Group', permission: 'accounting.read', render: () => <IntercompanyPage /> },
 ];
 
 export function App() {
