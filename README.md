@@ -1,2 +1,68 @@
-# NexusPrism-ERP
-ERP for Engineering &amp; Software Development Firms
+# NexusPrism ERP
+
+ERP for engineering and software development firms: structured cabling and data centre
+projects, IoT hardware, bespoke software delivery, and post-installation support. It is
+built as a multi-tenant SaaS product. Pollux Solutions and Millenium Instrumentation are
+the first tenant, with one legal entity each.
+
+> **Status:** Phase 0 (foundations). Tenants, companies, users, roles, sign-in and the
+> audit log are in place. Business modules start in Phase 1. See [docs/architecture.md](docs/architecture.md).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `services/core` | Java 21 / Spring Boot transactional core: auth, tenancy, and later finance, inventory, projects, payroll |
+| `services/realtime` | Node.js / TypeScript gateway: later MQTT device events, SLA timers and offline sync |
+| `web` | React / TypeScript web portal |
+| `infra/db/init.sql` | Creates the two database roles (`erp_owner`, `erp_app`) and the database |
+| `docs/` | Architecture notes and decision records |
+| `scripts/seed-dev.sh` | Creates a local Pollux Group tenant with Pollux and Millenium |
+
+## Running locally
+
+Prerequisites: Java 21, Node.js 22, and Docker (or a local PostgreSQL 16).
+
+```bash
+# 1. Database and Redis
+docker compose up -d
+
+# 2. Core API on :8080 (runs migrations on start)
+cd services/core && ./gradlew bootRun
+
+# 3. Realtime gateway on :8090
+cd services/realtime && npm install && npm run dev
+
+# 4. Web portal on :5173
+cd web && npm install && npm run dev
+
+# 5. Create the Pollux Group tenant
+./scripts/seed-dev.sh
+```
+
+Then sign in at http://localhost:5173 with organisation `pollux-group`,
+`admin@pollux.test` and `change-me-dev-password`.
+
+## Tests
+
+```bash
+cd services/core && ./gradlew test      # needs PostgreSQL with infra/db/init.sql applied
+cd services/realtime && npm test
+cd web && npm run build
+```
+
+The core tests run against a real PostgreSQL, because tenant isolation is enforced by
+the database and must be tested there.
+
+## Configuration
+
+All settings have development defaults that **must** be overridden in any shared environment.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DB_URL` | core | JDBC URL, default `jdbc:postgresql://localhost:5432/nexusprism` |
+| `DB_APP_USER` / `DB_APP_PASSWORD` | core | Restricted runtime role (`erp_app`) |
+| `DB_OWNER_USER` / `DB_OWNER_PASSWORD` | core | Schema owner used only for migrations (`erp_owner`) |
+| `JWT_SECRET` | core, realtime | Shared HS256 secret, at least 32 bytes |
+| `JWT_ISSUER` | core, realtime | Token issuer, default `nexusprism-core` |
+| `PLATFORM_ADMIN_KEY` | core | Key for `POST /api/v1/platform/tenants` |
