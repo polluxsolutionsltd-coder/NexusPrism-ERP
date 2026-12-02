@@ -38,6 +38,14 @@ jobs:
         working-directory: services/core
         run: ./gradlew build
 
+  deploy-scripts:
+    name: Deploy scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n infra/deploy/entrypoint.sh
+      - run: infra/deploy/test-entrypoint.sh
+
   realtime:
     name: Realtime (Node.js)
     runs-on: ubuntu-latest
