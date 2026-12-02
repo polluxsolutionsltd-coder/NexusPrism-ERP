@@ -58,4 +58,12 @@ SQL
   export DB_APP_PASSWORD="$APP_DB_PASSWORD"
 fi
 
-exec java -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -jar "${APP_JAR:-/app/app.jar}"
+# Tuned for small instances (Render free: 512 MB, a fraction of one CPU). C1-only JIT
+# roughly halves start-up time on a slow CPU; heap and metaspace are capped so the
+# whole process stays well under 512 MB. Override with JAVA_OPTS if needed.
+: "${DB_POOL_SIZE:=5}"
+export DB_POOL_SIZE
+echo "Starting NexusPrism core"
+# shellcheck disable=SC2086
+exec java ${JAVA_OPTS:--Xmx220m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss256k} \
+  -jar "${APP_JAR:-/app/app.jar}"
