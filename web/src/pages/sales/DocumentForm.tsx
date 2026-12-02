@@ -14,6 +14,8 @@ export interface DocumentFormValues {
   exchangeRate: string;
   reference: string;
   notes: string;
+  /** A document-specific field, such as the supplier's invoice number on a bill. */
+  extra: string;
   lines: LineDraft[];
 }
 
@@ -72,6 +74,7 @@ export function DocumentForm({
     exchangeRate: '',
     reference: '',
     notes: '',
+    extra: '',
     lines: [blankLine()],
     ...initial,
   });
