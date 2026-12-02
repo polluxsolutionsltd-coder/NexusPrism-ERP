@@ -12,24 +12,37 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
   # optional port, optional ?query, and tolerate surrounding spaces, quotes or a
   # leading "psql" (Neon's "Connect" dialog offers the string in that form).
   url_pattern="postgres(ql)?://([^:/@[:space:]'\"]+):([^@[:space:]'\"]+)@([^:/?[:space:]'\"]+)(:([0-9]+))?/([^?[:space:]'\"]+)(\\?([^[:space:]'\"]*))?"
-  if [[ ! "$DATABASE_URL" =~ $url_pattern ]]; then
-    echo "DATABASE_URL must look like postgresql://user:password@host[:port]/database[?sslmode=require]" >&2
-    exit 1
-  fi
+  # Also accept the JDBC form (Neon's "Java" option):
+  # jdbc:postgresql://host[:port]/database?user=...&password=...&sslmode=require
+  jdbc_pattern="jdbc:postgresql://([^:/?[:space:]'\"]+)(:([0-9]+))?/([^?[:space:]'\"]+)\\?([^[:space:]'\"]*)"
   urldecode() { local s="${1//+/ }"; printf '%b' "${s//%/\\x}"; }
-  owner_user="$(urldecode "${BASH_REMATCH[2]}")"
-  owner_password="$(urldecode "${BASH_REMATCH[3]}")"
-  host="${BASH_REMATCH[4]}"
-  port="${BASH_REMATCH[6]:-5432}"
-  database="${BASH_REMATCH[7]}"
-  query="${BASH_REMATCH[9]:-}"
+  query_param() { # query_param <name> <query>
+    local name="$1" q="&$2&"
+    [[ "$q" =~ \&${name}=([^\&]*)\& ]] && printf '%s' "${BASH_REMATCH[1]}"
+  }
 
-  # The app keeps the tenant in a per-connection setting, which a transaction-mode
-  # pooler (such as Neon's "-pooler" endpoint) would share between clients. Use the
-  # provider's direct endpoint instead.
-  if [[ "$host" == *-pooler.* ]]; then
-    host="${host/-pooler./.}"
-    echo "DATABASE_URL points at a connection pooler; using the direct endpoint $host instead"
+  if [[ "$DATABASE_URL" =~ $url_pattern ]]; then
+    owner_user="$(urldecode "${BASH_REMATCH[2]}")"
+    owner_password="$(urldecode "${BASH_REMATCH[3]}")"
+    host="${BASH_REMATCH[4]}"
+    port="${BASH_REMATCH[6]:-5432}"
+    database="${BASH_REMATCH[7]}"
+    query="${BASH_REMATCH[9]:-}"
+  elif [[ "$DATABASE_URL" =~ $jdbc_pattern ]]; then
+    host="${BASH_REMATCH[1]}"
+    port="${BASH_REMATCH[3]:-5432}"
+    database="${BASH_REMATCH[4]}"
+    query="${BASH_REMATCH[5]}"
+    owner_user="$(urldecode "$(query_param user "$query")")"
+    owner_password="$(urldecode "$(query_param password "$query")")"
+  fi
+
+  if [[ -z "${host:-}" || -z "${owner_user:-}" || -z "${owner_password:-}" ]]; then
+    # Show what was received, with anything that could be a password masked.
+    masked="$(printf '%s' "$DATABASE_URL" | sed -E 's#(://[^:/@]+:)[^@]*@#\1****@#; s#(password=)[^&]*#\1****#g' | cut -c1-120)"
+    echo "DATABASE_URL must look like postgresql://user:password@host[:port]/database[?sslmode=require]" >&2
+    echo "Received (password masked, ${#DATABASE_URL} characters): '${masked}'" >&2
+    exit 1
   fi
 
   # Keep the provider's TLS requirement for both psql and JDBC.
@@ -37,6 +50,14 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
   if [[ "$query" =~ (^|&)sslmode=([a-z-]+) ]]; then
     sslmode="${BASH_REMATCH[2]}"
     export PGSSLMODE="$sslmode"
+  fi
+
+  # The app keeps the tenant in a per-connection setting, which a transaction-mode
+  # pooler (such as Neon's "-pooler" endpoint) would share between clients. Use the
+  # provider's direct endpoint instead.
+  if [[ "$host" == *-pooler.* ]]; then
+    host="${host/-pooler./.}"
+    echo "DATABASE_URL points at a connection pooler; using the direct endpoint $host instead"
   fi
 
   : "${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}"
