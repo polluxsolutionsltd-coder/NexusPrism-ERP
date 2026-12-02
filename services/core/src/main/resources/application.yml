@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: nexusprism-core
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexusprism}
+    # The running app uses the restricted role, so row-level security always applies.
+    username: ${DB_APP_USER:erp_app}
+    password: ${DB_APP_PASSWORD:erp_app}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  flyway:
+    # Migrations run as the schema owner, never as the app role.
+    user: ${DB_OWNER_USER:erp_owner}
+    password: ${DB_OWNER_PASSWORD:erp_owner}
+  mvc:
+    problemdetails:
+      enabled: true
+
+nexusprism:
+  security:
+    jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    jwt-issuer: ${JWT_ISSUER:nexusprism-core}
+    token-ttl: ${JWT_TTL:8h}
+    platform-admin-key: ${PLATFORM_ADMIN_KEY:dev-only-platform-admin-key}
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

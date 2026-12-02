@@ -1,0 +1,27 @@
+{
+  "name": "@nexusprism/realtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NexusPrism ERP real-time and sync gateway (SLA timers, device events, offline sync). Phase 0 skeleton.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8",
+    "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

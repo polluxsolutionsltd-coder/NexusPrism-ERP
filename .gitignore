@@ -1,0 +1,17 @@
+# Build output
+build/
+dist/
+out/
+.gradle/
+node_modules/
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Local secrets
+.env
+.env.*
+!.env.example
