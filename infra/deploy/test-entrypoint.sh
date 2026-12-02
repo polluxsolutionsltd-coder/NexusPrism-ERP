@@ -23,7 +23,14 @@ check "psql 'postgresql://o:p@ep-x-pooler.aws.neon.tech/neondb?sslmode=require'"
       'DB_URL=jdbc:postgresql://ep-x.aws.neon.tech:5432/neondb?sslmode=require'
 check '  postgres://render_owner:p%40ss%2Fw0rd@dpg-abc:5433/nexusprism  ' \
       'DB_URL=jdbc:postgresql://dpg-abc:5433/nexusprism owner=render_owner pw=p@ss/w0rd'
-check 'mysql://u:p@h/db' 'DATABASE_URL must look like'
+check 'jdbc:postgresql://ep-x-1.aws.neon.tech/neondb?user=neondb_owner&password=npg_A1&sslmode=require' \
+      'DB_URL=jdbc:postgresql://ep-x-1.aws.neon.tech:5432/neondb?sslmode=require owner=neondb_owner pw=npg_A1'
+check 'DATABASE_URL=postgresql://o:p@h.neon.tech/db' 'DB_URL=jdbc:postgresql://h.neon.tech:5432/db owner=o pw=p'
+check 'mysql://u:secret@h/db' 'DATABASE_URL must look like'
+check 'mysql://u:secret@h/db' "Received (password masked, 21 characters): 'mysql://u:****@h/db'"
+check 'jdbc:postgresql://h/db?user=u&password=secret' 'pw=secret'
+check 'jdbc:postgresql://h/db?ssl=true' "Received (password masked"
+check 'neondb' "Received (password masked, 6 characters): 'neondb'"
 
 if (( failures > 0 )); then exit 1; fi
 echo "entrypoint DATABASE_URL parsing: all checks passed"
