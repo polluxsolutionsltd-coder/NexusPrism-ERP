@@ -4,6 +4,7 @@ import { useRoute } from './hooks';
 import { SessionContext, type Session } from './session';
 import { Overview } from './pages/Overview';
 import { AccountingPage } from './pages/accounting/AccountingPage';
+import { SalesPage } from './pages/sales/SalesPage';
 
 const TOKEN_KEY = 'nexusprism.token';
 const ENTITY_KEY = 'nexusprism.entity';
@@ -11,6 +12,7 @@ const ENTITY_KEY = 'nexusprism.entity';
 /** The portal's sections. A section shows only to users holding its permission. */
 const SECTIONS: { key: string; label: string; permission?: string; render: (sub: string | undefined) => ReactNode }[] = [
   { key: 'overview', label: 'Overview', render: () => <Overview /> },
+  { key: 'sales', label: 'Sales', permission: 'sales.read', render: (sub) => <SalesPage sub={sub} /> },
   { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
 ];
 

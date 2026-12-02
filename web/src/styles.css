@@ -146,3 +146,9 @@ tr.subtotal td { font-weight: 600; }
 td .tag { margin-left: 0.4rem; }
 .totals { margin-left: auto; min-width: 18rem; }
 .totals td { border: 0; padding: 0.25rem 0.6rem; }
+.line-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-top: 0.5rem; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem 1.5rem; margin: 0 0 1rem; }
+.detail-grid div span { display: block; font-size: 0.8rem; color: var(--np-muted); }
+.inline-note { font-size: 0.85rem; color: var(--np-muted); margin: 0.25rem 0 0; }
+.grid-form input, .grid-form select { width: 100%; box-sizing: border-box; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; }

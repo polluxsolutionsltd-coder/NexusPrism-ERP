@@ -1,0 +1,148 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useSession } from '../../session';
+import { useLoad } from '../../hooks';
+import { addDays, today } from '../../format';
+import { ErrorText, Panel } from '../../components/ui';
+import { blankLine, LineEditor, toRequestLines, type LineDraft } from '../../components/LineEditor';
+import { useAccountingLookups } from '../accounting/lookups';
+
+export interface DocumentFormValues {
+  partyId: string;
+  date: string;
+  secondDate: string;
+  currency: string;
+  exchangeRate: string;
+  reference: string;
+  notes: string;
+  lines: LineDraft[];
+}
+
+interface Party {
+  id: string;
+  name: string;
+  code: string;
+  currency: string;
+  paymentTermsDays: number;
+  isActive: boolean;
+}
+
+/**
+ * The header and lines form shared by quotations, invoices, purchase orders and bills.
+ * `onSubmit` receives the request-ready body (without entityId).
+ */
+export function DocumentForm({
+  title,
+  partyLabel,
+  partyPath,
+  secondDateLabel,
+  secondDateFromTerms,
+  initial,
+  accountLabel,
+  accountType,
+  submitLabel,
+  onSubmit,
+  onClose,
+  extraFields,
+}: {
+  title: string;
+  partyLabel: string;
+  /** API path listing parties as {customer|supplier, balance} rows or plain rows. */
+  partyPath: string;
+  secondDateLabel: string;
+  secondDateFromTerms: boolean;
+  initial?: Partial<DocumentFormValues>;
+  accountLabel?: string;
+  accountType?: 'INCOME' | 'EXPENSE';
+  submitLabel: string;
+  onSubmit: (values: DocumentFormValues, body: Record<string, unknown>) => Promise<void>;
+  onClose: () => void;
+  extraFields?: (values: DocumentFormValues, set: (v: Partial<DocumentFormValues>) => void) => ReactNode;
+}) {
+  const { api, entity } = useSession();
+  const { accounts, businessLines } = useAccountingLookups();
+  const parties = useLoad(
+    () => api.get<Record<string, unknown>[]>(partyPath).then((rows) => rows.map((r) => ((r.customer ?? r.supplier ?? r) as unknown) as Party)),
+    [partyPath],
+  );
+  const [v, setV] = useState<DocumentFormValues>({
+    partyId: '',
+    date: today(),
+    secondDate: '',
+    currency: entity!.baseCurrency,
+    exchangeRate: '',
+    reference: '',
+    notes: '',
+    lines: [blankLine()],
+    ...initial,
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<DocumentFormValues>) => setV((cur) => ({ ...cur, ...patch }));
+  const foreign = v.currency !== entity!.baseCurrency;
+
+  function chooseParty(id: string) {
+    const p = parties.data?.find((x) => x.id === id);
+    set({
+      partyId: id,
+      currency: p?.currency ?? v.currency,
+      secondDate: p && secondDateFromTerms ? addDays(v.date, p.paymentTermsDays) : v.secondDate,
+    });
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await onSubmit(v, {
+        currency: v.currency,
+        exchangeRate: foreign ? v.exchangeRate || null : null,
+        reference: v.reference || null,
+        notes: v.notes || null,
+        lines: toRequestLines(v.lines),
+      });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={title} onClose={onClose}>
+      <form onSubmit={submit} className="stack">
+        <div className="grid-form">
+          <label className="wide">
+            {partyLabel}
+            <select value={v.partyId} onChange={(e) => chooseParty(e.target.value)} required>
+              <option value="">Choose…</option>
+              {(parties.data ?? []).filter((p) => p.isActive || p.id === v.partyId).map((p) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
+              ))}
+            </select>
+          </label>
+          <label>Date<input type="date" value={v.date} onChange={(e) => set({ date: e.target.value })} required /></label>
+          <label>{secondDateLabel}<input type="date" value={v.secondDate} onChange={(e) => set({ secondDate: e.target.value })} /></label>
+          <label>Currency<input value={v.currency} maxLength={3} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} required /></label>
+          {foreign && (
+            <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={v.exchangeRate} onChange={(e) => set({ exchangeRate: e.target.value })} placeholder="e.g. 129.35" required /></label>
+          )}
+          <label className="wide">Reference<input value={v.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="Customer PO, tender or project" /></label>
+          {extraFields?.(v, set)}
+        </div>
+        <LineEditor
+          lines={v.lines}
+          onChange={(lines) => set({ lines })}
+          businessLines={businessLines.data ?? []}
+          accounts={accountType ? accounts.data ?? [] : undefined}
+          accountFilter={accountType ? (a) => a.type === accountType : undefined}
+          accountLabel={accountLabel}
+          currency={v.currency}
+        />
+        <label>Notes<textarea rows={2} value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+        <ErrorText error={error} />
+        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button></div>
+      </form>
+    </Panel>
+  );
+}
