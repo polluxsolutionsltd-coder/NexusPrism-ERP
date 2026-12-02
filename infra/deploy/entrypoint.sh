@@ -1,22 +1,43 @@
 #!/usr/bin/env bash
 # Container entrypoint for hosted deployments (e.g. Render).
 #
-# Expects DATABASE_URL in the form postgres://owner:password@host:port/database, where
+# Expects DATABASE_URL in the form postgresql://owner:password@host[:port]/database, where
 # "owner" owns the database. It uses that owner to create the restricted erp_app role,
 # runs migrations as the owner, and runs the app itself as erp_app so row-level
 # security always applies.
 set -euo pipefail
 
 if [[ -n "${DATABASE_URL:-}" ]]; then
-  if [[ ! "$DATABASE_URL" =~ ^postgres(ql)?://([^:]+):([^@]+)@([^:/]+)(:([0-9]+))?/([^?]+) ]]; then
-    echo "DATABASE_URL is not in the form postgres://user:password@host:port/database" >&2
+  # Accept the URL as copied from a provider's dashboard: postgres:// or postgresql://,
+  # optional port, optional ?query, and tolerate surrounding spaces, quotes or a
+  # leading "psql" (Neon's "Connect" dialog offers the string in that form).
+  url_pattern="postgres(ql)?://([^:/@[:space:]'\"]+):([^@[:space:]'\"]+)@([^:/?[:space:]'\"]+)(:([0-9]+))?/([^?[:space:]'\"]+)(\\?([^[:space:]'\"]*))?"
+  if [[ ! "$DATABASE_URL" =~ $url_pattern ]]; then
+    echo "DATABASE_URL must look like postgresql://user:password@host[:port]/database[?sslmode=require]" >&2
     exit 1
   fi
-  owner_user="${BASH_REMATCH[2]}"
-  owner_password="${BASH_REMATCH[3]}"
+  urldecode() { local s="${1//+/ }"; printf '%b' "${s//%/\\x}"; }
+  owner_user="$(urldecode "${BASH_REMATCH[2]}")"
+  owner_password="$(urldecode "${BASH_REMATCH[3]}")"
   host="${BASH_REMATCH[4]}"
   port="${BASH_REMATCH[6]:-5432}"
   database="${BASH_REMATCH[7]}"
+  query="${BASH_REMATCH[9]:-}"
+
+  # The app keeps the tenant in a per-connection setting, which a transaction-mode
+  # pooler (such as Neon's "-pooler" endpoint) would share between clients. Use the
+  # provider's direct endpoint instead.
+  if [[ "$host" == *-pooler.* ]]; then
+    host="${host/-pooler./.}"
+    echo "DATABASE_URL points at a connection pooler; using the direct endpoint $host instead"
+  fi
+
+  # Keep the provider's TLS requirement for both psql and JDBC.
+  sslmode=""
+  if [[ "$query" =~ (^|&)sslmode=([a-z-]+) ]]; then
+    sslmode="${BASH_REMATCH[2]}"
+    export PGSSLMODE="$sslmode"
+  fi
 
   : "${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}"
 
@@ -30,7 +51,7 @@ GRANT CONNECT ON DATABASE :"db" TO erp_app;
 GRANT USAGE ON SCHEMA public TO erp_app;
 SQL
 
-  export DB_URL="jdbc:postgresql://${host}:${port}/${database}"
+  export DB_URL="jdbc:postgresql://${host}:${port}/${database}${sslmode:+?sslmode=${sslmode}}"
   export DB_OWNER_USER="$owner_user"
   export DB_OWNER_PASSWORD="$owner_password"
   export DB_APP_USER="erp_app"
