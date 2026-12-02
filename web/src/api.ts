@@ -23,12 +23,20 @@ export interface LegalEntity {
   baseCurrency: string;
   countryCode: string;
   isActive: boolean;
+  booksLockedUntil: string | null;
 }
 
 export interface Me {
   user: UserSummary;
   permissions: string[];
   tenantId: string;
+}
+
+/** Thrown for any non-2xx response; status 401 means the session has expired. */
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
@@ -38,15 +46,37 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string):
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
     const problem = await res.json().catch(() => null);
-    throw new Error(problem?.detail ?? `Request failed (${res.status})`);
+    const detail =
+      problem?.detail ??
+      (res.status === 403 ? 'You do not have permission for this. Sign out and in again if your role changed.' : null);
+    throw new ApiError(res.status, detail ?? `Request failed (${res.status})`);
   }
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
+
+/** A client bound to the signed-in user's token. */
+export function client(token: string) {
+  return {
+    get: <T>(path: string) => request<T>(path, {}, token),
+    post: <T>(path: string, body?: unknown) =>
+      request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }, token),
+    put: <T>(path: string, body?: unknown) =>
+      request<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) }, token),
+  };
+}
+
+export type Client = ReturnType<typeof client>;
 
 export const api = {
   login: (tenant: string, email: string, password: string) =>
     request<LoginResponse>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ tenant, email, password }) }),
-  me: (token: string) => request<Me>('/api/v1/me', {}, token),
-  legalEntities: (token: string) => request<LegalEntity[]>('/api/v1/legal-entities', {}, token),
-  users: (token: string) => request<UserSummary[]>('/api/v1/users', {}, token),
 };
+
+/** Builds a query string, leaving out empty values. */
+export function qs(params: Record<string, string | number | null | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== '') p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
