@@ -5,6 +5,7 @@ import { Quotations } from './Quotations';
 import { Invoices } from './Invoices';
 import { Receipts } from './Receipts';
 import { AgingReport } from '../../components/AgingReport';
+import { EtimsPage } from '../etims/EtimsPage';
 
 const TABS: [string, string][] = [
   ['invoices', 'Invoices'],
@@ -12,6 +13,7 @@ const TABS: [string, string][] = [
   ['receipts', 'Receipts'],
   ['customers', 'Customers'],
   ['ageing', 'Receivables ageing'],
+  ['etims', 'KRA eTIMS'],
 ];
 
 export function SalesPage({ sub }: { sub?: string }) {
@@ -25,6 +27,7 @@ export function SalesPage({ sub }: { sub?: string }) {
       {active === 'quotations' && <Quotations />}
       {active === 'receipts' && <Receipts />}
       {active === 'customers' && <Customers />}
+      {active === 'etims' && <EtimsPage />}
       {active === 'ageing' && <AgingReport path="/api/v1/sales/reports/ar-aging" title="Receivables ageing" party="Customer" />}
     </>
   );
