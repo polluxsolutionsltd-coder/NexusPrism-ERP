@@ -47,7 +47,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
 
   return (
     <main className="card narrow">
-      <h1>NexusPrism ERP</h1>
+      <img className="login-logo" src="/logo-full.png" alt="NexusPrism ERP — Manage your enterprise" />
       <form onSubmit={submit}>
         <label>
           Organisation
@@ -66,6 +66,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="tagline">Pollux Solutions · Millenium Instrumentation</p>
     </main>
   );
 }
@@ -102,25 +103,26 @@ function Overview({ token, onSignOut }: { token: string; onSignOut: () => void }
   return (
     <main className="card">
       <header>
-        <div>
-          <h1>NexusPrism ERP</h1>
-          <p>
-            Signed in as {me.user.fullName} ({me.user.roles.join(', ')})
-          </p>
+        <div className="brand">
+          <img src="/logo-mark.png" alt="" />
+          <div>
+            <h1>NEXUSPRISM ERP</h1>
+            <p>Signed in as {me.user.fullName}</p>
+          </div>
         </div>
-        <button onClick={onSignOut}>Sign out</button>
+        <button className="secondary" onClick={onSignOut}>Sign out</button>
       </header>
 
       <section>
         <h2>Companies</h2>
         <table>
           <thead>
-            <tr><th>Code</th><th>Name</th><th>Tax PIN</th><th>Currency</th><th>Country</th></tr>
+            <tr><th>Code</th><th>Name</th><th>Tax PIN</th><th>Currency</th><th>Country</th><th>Status</th></tr>
           </thead>
           <tbody>
             {entities.map((e) => (
               <tr key={e.id}>
-                <td>{e.code}</td><td>{e.name}</td><td>{e.taxPin ?? '—'}</td><td>{e.baseCurrency}</td><td>{e.countryCode}</td>
+                <td>{e.code}</td><td>{e.name}</td><td>{e.taxPin ?? '—'}</td><td>{e.baseCurrency}</td><td>{e.countryCode}</td><td><StatusTag status={e.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
               </tr>
             ))}
           </tbody>
@@ -136,7 +138,7 @@ function Overview({ token, onSignOut }: { token: string; onSignOut: () => void }
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
-                <td>{u.fullName}</td><td>{u.email}</td><td>{u.roles.join(', ')}</td><td>{u.status}</td>
+                <td>{u.fullName}</td><td>{u.email}</td><td>{u.roles.map((r) => <RoleTag key={r} role={r} />)}</td><td><StatusTag status={u.status} /></td>
               </tr>
             ))}
           </tbody>
@@ -144,4 +146,12 @@ function Overview({ token, onSignOut }: { token: string; onSignOut: () => void }
       </section>
     </main>
   );
+}
+
+function RoleTag({ role }: { role: string }) {
+  return <span className={`tag ${role === 'ADMIN' ? 'tag-admin' : 'tag-viewer'}`}>{role}</span>;
+}
+
+function StatusTag({ status }: { status: string }) {
+  return <span className={`tag ${status === 'ACTIVE' ? 'tag-active' : 'tag-other'}`}>{status}</span>;
 }

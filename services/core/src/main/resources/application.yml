@@ -22,6 +22,10 @@ nexusprism:
     jwt-issuer: ${JWT_ISSUER:nexusprism-core}
     token-ttl: ${JWT_TTL:8h}
     platform-admin-key: ${PLATFORM_ADMIN_KEY:dev-only-platform-admin-key}
+  demo:
+    enabled: ${NEXUSPRISM_DEMO_ENABLED:false}
+    admin-password: ${DEMO_ADMIN_PASSWORD:}
+    viewer-password: ${DEMO_VIEWER_PASSWORD:}
 
 server:
   port: ${PORT:8080}
