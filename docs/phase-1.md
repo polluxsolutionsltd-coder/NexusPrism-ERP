@@ -125,3 +125,41 @@ again** after the upgrade to see the new sections.
 
 Not yet included: goods received notes and three-way matching, which come with
 inventory in Phase 2, and supplier credit notes.
+
+## KRA eTIMS
+
+Every posted sales invoice and credit note of a company with eTIMS switched on is sent to
+KRA. Each company has its own connection (**Sales → KRA eTIMS → Connection settings**,
+permission `etims.manage`), with three modes:
+
+- **Off**: nothing is sent.
+- **Simulator**: a local stand-in signs invoices, so staff can train and demo without a KRA
+  device. Receipts are labelled "simulated" everywhere they appear.
+- **Live (OSCU)**: invoices go to the company's Online Sales Control Unit at the configured
+  address, using the branch ID and the communication key KRA issued when the device was
+  initialised. The key is stored but never returned by the API.
+
+How submission works:
+
+- Posting queues a submission in the same transaction, with the next eTIMS invoice number
+  for the company. The request is sent only after the posting commits, so a KRA outage
+  never blocks invoicing.
+- Amounts go to KRA in Kenya shillings, split by tax code A–E. Credit notes are sent as
+  refunds that reference the original invoice's eTIMS number.
+- The signed result (receipt number, signature, control unit ID, internal data) is stored
+  and shown on the invoice with a KRA verification link. A signed submission cannot change.
+- Failures keep KRA's error, are listed under **KRA eTIMS** with a filter, and can be sent
+  again by anyone with `sales.post`.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET / PUT | `/etims/settings?entityId=` | `sales.read` / `etims.manage` |
+| GET | `/etims/submissions?entityId=&status=` | `sales.read` |
+| GET | `/etims/invoices/{invoiceId}` | `sales.read` |
+| POST | `/etims/submissions/{id}/send` | `sales.post` |
+
+Before going live: the OSCU client follows KRA's published `saveTrnsSalesOsdc` format but
+has only been tested against a local stub, not the KRA sandbox. Device initialisation
+(which issues the communication key), item registration and stock messages are done
+outside the ERP for now, and the default item class, packaging and unit codes should be
+checked against KRA's code tables for each company's goods and services.

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useSession } from '../../session';
 import { qs } from '../../api';
 import { useLoad } from '../../hooks';
@@ -7,10 +7,8 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from './DocumentForm';
+import { EtimsStatus } from '../etims/EtimsStatus';
 import type { Invoice, InvoiceHeader } from './types';
-
-/** Extra detail rows that later modules (eTIMS) add to an invoice. */
-export const invoiceExtras: ((invoice: Invoice, reload: () => void) => ReactNode)[] = [];
 
 export function Invoices() {
   const { api, entity, can } = useSession();
@@ -176,7 +174,7 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
           </div>
           <LinesTable lines={inv.lines} currency={h.currency} subtotal={h.subtotal} taxTotal={h.taxTotal} total={h.total} businessLines={businessLines.data ?? []} />
           {h.notes && <p className="inline-note">{h.notes}</p>}
-          {invoiceExtras.map((extra, i) => <div key={i}>{extra(inv, invoice.reload)}</div>)}
+          {h.status === 'POSTED' && <EtimsStatus invoiceId={h.id} />}
           <div className="form-actions">
             {h.status === 'DRAFT' && can('sales.manage') && (
               <>

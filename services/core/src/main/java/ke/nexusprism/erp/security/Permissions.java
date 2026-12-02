@@ -41,11 +41,15 @@ public final class Permissions {
     /** Post bills and record supplier payments. */
     public static final String PURCHASING_POST = "purchasing.post";
 
+    /** Configure the KRA eTIMS connection. */
+    public static final String ETIMS_MANAGE = "etims.manage";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
             SALES_READ, SALES_MANAGE, SALES_POST,
-            PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST);
+            PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
+            ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
             USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ);

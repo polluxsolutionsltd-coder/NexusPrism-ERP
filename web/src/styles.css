@@ -152,3 +152,5 @@ td .tag { margin-left: 0.4rem; }
 .inline-note { font-size: 0.85rem; color: var(--np-muted); margin: 0.25rem 0 0; }
 .grid-form input, .grid-form select { width: 100%; box-sizing: border-box; }
 textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.etims-box { border: 1px dashed var(--np-border); border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0 0; }
+code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0.3rem; border-radius: 4px; word-break: break-all; }
