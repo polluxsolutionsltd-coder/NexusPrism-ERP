@@ -52,3 +52,41 @@ Migration `V2` gives every existing company the default chart and every tenant t
 default business lines, and adds the new permissions to the built-in `ADMIN` and
 `VIEWER` roles. Permissions travel in the sign-in token, so users must **sign out and in
 again** after the upgrade to see the new sections.
+
+## Sales and receivables
+
+- **Customers** are shared by every company in the group, with KRA PIN, default
+  currency and payment terms. A customer can represent another company of the group
+  (`internalEntityId`), which makes its invoices intercompany.
+- **Quotations** (`QUO-`) can be edited while draft or sent, marked accepted or declined,
+  and turned into a draft invoice.
+- **Invoices** start as drafts (`DRAFT-xxxx`), get their number (`INV-`) when posted, and
+  cannot change afterwards; the database refuses edits to a posted invoice or its lines.
+  Posting debits trade receivables (or *due from group companies*), credits income per
+  line with its business line, and credits VAT output.
+- **Tax codes** are the KRA eTIMS tax types: A exempt, B 16%, C zero-rated, D non-VAT,
+  E 8%. VAT is rounded per line.
+- **Credit notes** (`CRN-`) credit a posted invoice in full or in part, up to its unpaid
+  balance, and reverse the income and VAT.
+- **Receipts** (`RCT-`) are allocated to one or more open invoices. Withholding VAT and
+  withholding income tax deducted by the customer settle the invoice too and are held as
+  receivables from KRA.
+- **Foreign currency.** Documents carry a currency and a rate to the company's base
+  currency. Each receipt clears the receivable at the invoice's own rate, worked out as a
+  difference of rounded running totals so an invoice paid in parts clears to exactly
+  zero; the difference from the receipt's rate is booked as an exchange gain or loss.
+- **Receivables ageing** by days past due, in base currency.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET / POST | `/sales/customers` | `sales.read` / `sales.manage` |
+| PUT | `/sales/customers/{id}` | `sales.manage` |
+| GET / POST | `/sales/quotations?entityId=` | `sales.read` / `sales.manage` |
+| PUT | `/sales/quotations/{id}` | `sales.manage` |
+| POST | `/sales/quotations/{id}/status`, `/sales/quotations/{id}/invoice` | `sales.manage` |
+| GET / POST | `/sales/invoices?entityId=&customerId=&status=&openOnly=` | `sales.read` / `sales.manage` |
+| PUT | `/sales/invoices/{id}` (drafts) | `sales.manage` |
+| POST | `/sales/invoices/{id}/post`, `/sales/invoices/{id}/credit-note` | `sales.post` |
+| POST | `/sales/invoices/{id}/cancel` (drafts) | `sales.manage` |
+| GET / POST | `/sales/receipts?entityId=` | `sales.read` / `sales.post` |
+| GET | `/sales/reports/ar-aging?entityId=&asOf=` | `sales.read` |

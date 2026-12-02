@@ -25,12 +25,20 @@ public final class Permissions {
     /** Maintain the chart of accounts, business lines and lock dates. */
     public static final String ACCOUNTING_MANAGE = "accounting.manage";
 
+    /** View customers, quotations, invoices and receipts. */
+    public static final String SALES_READ = "sales.read";
+    /** Maintain customers, quotations and draft invoices. */
+    public static final String SALES_MANAGE = "sales.manage";
+    /** Post invoices and credit notes, and record receipts. */
+    public static final String SALES_POST = "sales.post";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
-            ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE);
+            ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
+            SALES_READ, SALES_MANAGE, SALES_POST);
 
     public static final List<String> READ_ONLY = List.of(
-            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ);
+            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ);
 
     private Permissions() {
     }

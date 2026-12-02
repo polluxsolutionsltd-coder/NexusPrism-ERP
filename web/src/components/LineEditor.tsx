@@ -1,0 +1,205 @@
+import { money, round2 } from '../format';
+import type { Account, BusinessLine } from '../pages/accounting/types';
+import { AccountSelect, BusinessLineSelect } from './pickers';
+
+/** eTIMS tax types. */
+export const TAX_CODES: [string, string, number][] = [
+  ['B', 'VAT 16%', 0.16],
+  ['E', 'VAT 8%', 0.08],
+  ['C', 'Zero-rated', 0],
+  ['A', 'Exempt', 0],
+  ['D', 'Non-VAT', 0],
+];
+
+export interface LineDraft {
+  itemCode: string;
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  discountPercent: string;
+  taxCode: string;
+  businessLineId: string;
+  accountId: string;
+}
+
+export const blankLine = (): LineDraft => ({
+  itemCode: '',
+  description: '',
+  quantity: '1',
+  unitPrice: '',
+  discountPercent: '',
+  taxCode: 'B',
+  businessLineId: '',
+  accountId: '',
+});
+
+/** Mirrors the server: net and VAT rounded per line. The server's figures are authoritative. */
+export function lineAmounts(l: LineDraft) {
+  const gross = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
+  const net = round2(gross - (gross * (Number(l.discountPercent) || 0)) / 100);
+  const rate = TAX_CODES.find((t) => t[0] === l.taxCode)?.[2] ?? 0;
+  return { net, tax: round2(net * rate) };
+}
+
+export function totals(lines: LineDraft[]) {
+  let subtotal = 0;
+  let tax = 0;
+  for (const l of lines) {
+    const a = lineAmounts(l);
+    subtotal += a.net;
+    tax += a.tax;
+  }
+  return { subtotal: round2(subtotal), tax: round2(tax), total: round2(subtotal + tax) };
+}
+
+/** The request body form of the lines, skipping empty rows. */
+export function toRequestLines(lines: LineDraft[]) {
+  return lines
+    .filter((l) => l.description.trim())
+    .map((l) => ({
+      itemCode: l.itemCode || null,
+      description: l.description,
+      quantity: l.quantity || '0',
+      unitPrice: l.unitPrice || '0',
+      discountPercent: l.discountPercent || '0',
+      taxCode: l.taxCode,
+      businessLineId: l.businessLineId || null,
+      accountId: l.accountId || null,
+    }));
+}
+
+/** Converts lines returned by the API back into editable drafts. */
+export function fromServerLines(
+  lines: { itemCode: string | null; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; incomeAccountId?: string | null; expenseAccountId?: string | null }[],
+): LineDraft[] {
+  return lines.map((l) => ({
+    itemCode: l.itemCode ?? '',
+    description: l.description,
+    quantity: String(Number(l.quantity)),
+    unitPrice: String(Number(l.unitPrice)),
+    discountPercent: Number(l.discountPercent) ? String(Number(l.discountPercent)) : '',
+    taxCode: l.taxCode,
+    businessLineId: l.businessLineId ?? '',
+    accountId: l.incomeAccountId ?? l.expenseAccountId ?? '',
+  }));
+}
+
+/**
+ * Editable document lines with live totals. `accounts` and `accountLabel` add an account
+ * column (income account on invoices, expense account on bills).
+ */
+export function LineEditor({
+  lines,
+  onChange,
+  businessLines,
+  accounts,
+  accountLabel,
+  accountFilter,
+  currency,
+}: {
+  lines: LineDraft[];
+  onChange: (lines: LineDraft[]) => void;
+  businessLines: BusinessLine[];
+  accounts?: Account[];
+  accountLabel?: string;
+  accountFilter?: (a: Account) => boolean;
+  currency: string;
+}) {
+  const update = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const t = totals(lines);
+  return (
+    <div className="scroll-x">
+      <table className="lines">
+        <thead>
+          <tr>
+            <th style={{ minWidth: '16rem' }}>Description</th>
+            <th style={{ width: '5rem' }} className="num">Qty</th>
+            <th style={{ width: '8rem' }} className="num">Unit price</th>
+            <th style={{ width: '4.5rem' }} className="num">Disc %</th>
+            <th style={{ width: '8rem' }}>Tax</th>
+            <th>Business line</th>
+            {accounts && <th>{accountLabel}</th>}
+            <th className="num" style={{ width: '8rem' }}>Net</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={i}>
+              <td><input value={l.description} onChange={(e) => update(i, { description: e.target.value })} placeholder="What is being sold or bought" /></td>
+              <td><input className="num" inputMode="decimal" value={l.quantity} onChange={(e) => update(i, { quantity: e.target.value })} /></td>
+              <td><input className="num" inputMode="decimal" value={l.unitPrice} onChange={(e) => update(i, { unitPrice: e.target.value })} /></td>
+              <td><input className="num" inputMode="decimal" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
+              <td>
+                <select value={l.taxCode} onChange={(e) => update(i, { taxCode: e.target.value })}>
+                  {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
+                </select>
+              </td>
+              <td><BusinessLineSelect lines={businessLines} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} /></td>
+              {accounts && (
+                <td><AccountSelect accounts={accounts} filter={accountFilter} value={l.accountId} onChange={(v) => update(i, { accountId: v })} /></td>
+              )}
+              <td className="num">{money(lineAmounts(l).net)}</td>
+              <td>{lines.length > 1 && <button type="button" className="link" onClick={() => onChange(lines.filter((_, j) => j !== i))}>Remove</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="line-footer">
+        <button type="button" className="link" onClick={() => onChange([...lines, blankLine()])}>Add line</button>
+        <table className="totals">
+          <tbody>
+            <tr><td>Subtotal</td><td className="num">{money(t.subtotal)}</td></tr>
+            <tr><td>VAT</td><td className="num">{money(t.tax)}</td></tr>
+            <tr><td><strong>Total {currency}</strong></td><td className="num"><strong>{money(t.total)}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Read-only lines of a saved document. */
+export function LinesTable({ lines, currency, subtotal, taxTotal, total, businessLines }: {
+  lines: { lineNo: number; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; netAmount: number; taxAmount: number }[];
+  currency: string;
+  subtotal: number;
+  taxTotal: number;
+  total: number;
+  businessLines: BusinessLine[];
+}) {
+  const lineName = (id: string | null) => businessLines.find((b) => b.id === id)?.name ?? '';
+  return (
+    <>
+      <table>
+        <thead>
+          <tr><th>Description</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Disc %</th><th>Tax</th><th>Business line</th><th className="num">Net</th><th className="num">VAT</th></tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.lineNo}>
+              <td>{l.description}</td>
+              <td className="num">{Number(l.quantity)}</td>
+              <td className="num">{money(l.unitPrice)}</td>
+              <td className="num">{Number(l.discountPercent) ? Number(l.discountPercent) : ''}</td>
+              <td>{l.taxCode}</td>
+              <td>{lineName(l.businessLineId)}</td>
+              <td className="num">{money(l.netAmount)}</td>
+              <td className="num">{money(l.taxAmount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="line-footer">
+        <span />
+        <table className="totals">
+          <tbody>
+            <tr><td>Subtotal</td><td className="num">{money(subtotal)}</td></tr>
+            <tr><td>VAT</td><td className="num">{money(taxTotal)}</td></tr>
+            <tr><td><strong>Total {currency}</strong></td><td className="num"><strong>{money(total)}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
