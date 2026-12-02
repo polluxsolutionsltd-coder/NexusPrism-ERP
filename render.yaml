@@ -1,0 +1,34 @@
+# Render Blueprint for a free hosted preview of NexusPrism ERP.
+# Free web services sleep after ~15 minutes idle (the first visit then takes about a
+# minute), and free Render Postgres databases expire 30 days after creation.
+services:
+  - type: web
+    name: nexusprism-erp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexusprism-db
+          property: connectionString
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PLATFORM_ADMIN_KEY
+        generateValue: true
+      - key: NEXUSPRISM_DEMO_ENABLED
+        value: "true"
+      # Render asks for these when the Blueprint is created. At least 12 characters each.
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_VIEWER_PASSWORD
+        sync: false
+
+databases:
+  - name: nexusprism-db
+    plan: free
+    databaseName: nexusprism
+    postgresMajorVersion: "16"

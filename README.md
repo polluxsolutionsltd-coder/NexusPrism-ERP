@@ -54,6 +54,23 @@ cd web && npm run build
 The core tests run against a real PostgreSQL, because tenant isolation is enforced by
 the database and must be tested there.
 
+## Hosted preview (Render, free tier)
+
+`render.yaml` deploys the whole app as one free Render web service plus a free Render
+Postgres database. The root `Dockerfile` builds the web portal into the Java service, and
+`infra/deploy/entrypoint.sh` creates the restricted `erp_app` role before starting.
+
+1. Sign in at https://dashboard.render.com with GitHub and allow access to this repository.
+2. Choose **New > Blueprint**, pick this repository, and click **Apply**.
+3. When asked, enter `DEMO_ADMIN_PASSWORD` and `DEMO_VIEWER_PASSWORD` (12+ characters each).
+
+On first start the app creates the demo organisation `pollux-group` with Pollux and
+Millenium, an admin (`admin@pollux.demo`) and two read-only users
+(`finance@pollux.demo`, `engineer@millenium.demo`).
+
+Free-tier limits: the service sleeps after about 15 minutes idle (the next visit takes
+about a minute to wake), and the free database expires 30 days after creation.
+
 ## Configuration
 
 All settings have development defaults that **must** be overridden in any shared environment.
@@ -66,3 +83,6 @@ All settings have development defaults that **must** be overridden in any shared
 | `JWT_SECRET` | core, realtime | Shared HS256 secret, at least 32 bytes |
 | `JWT_ISSUER` | core, realtime | Token issuer, default `nexusprism-core` |
 | `PLATFORM_ADMIN_KEY` | core | Key for `POST /api/v1/platform/tenants` |
+| `NEXUSPRISM_DEMO_ENABLED` | core | Create the `pollux-group` demo organisation on start-up |
+| `DEMO_ADMIN_PASSWORD` / `DEMO_VIEWER_PASSWORD` | core | Passwords for the demo users |
+| `DATABASE_URL` / `APP_DB_PASSWORD` | container | Hosted deployments: owner connection string, and the password to give `erp_app` |

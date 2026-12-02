@@ -1,19 +1,82 @@
+/* NexusPrism brand palette, taken from the logo (docs/brand). */
 :root {
+  --np-violet: #5500ff;     /* primary: wordmark and main shape */
+  --np-violet-dark: #3d00b8;
+  --np-violet-soft: #f1ebff;
+  --np-magenta: #d400f5;
+  --np-cyan: #0acff5;
+  --np-blue: #3a86e0;
+  --np-yellow: #ffe100;
+  --np-orange: #ff7a00;
+  --np-red: #e8202a;        /* tagline and the orange-red shape */
+
+  --np-text: #1d1830;
+  --np-muted: #6b6684;
+  --np-border: #e6e1f2;
+  --np-bg: #f7f5fc;
+
+  --np-gradient: linear-gradient(90deg, var(--np-yellow), var(--np-orange), var(--np-red),
+      var(--np-magenta), var(--np-violet), var(--np-blue), var(--np-cyan));
+
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2933;
-  background: #f4f6f8;
+  color: var(--np-text);
+  background: var(--np-bg);
 }
-body { margin: 0; padding: 2rem; }
-.card { background: #fff; border-radius: 8px; padding: 1.5rem 2rem; max-width: 960px; margin: 0 auto; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.narrow { max-width: 360px; }
-header { display: flex; justify-content: space-between; align-items: flex-start; }
-h1 { margin-top: 0; font-size: 1.4rem; }
-h2 { font-size: 1.1rem; margin-top: 2rem; }
+
+body { margin: 0; padding: 0 2rem 2rem; }
+body::before { content: ''; display: block; height: 4px; margin: 0 -2rem 2rem; background: var(--np-gradient); }
+
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.5rem 2rem;
+  max-width: 960px;
+  margin: 0 auto;
+  border: 1px solid var(--np-border);
+  box-shadow: 0 4px 20px rgba(85, 0, 255, 0.06);
+}
+.narrow { max-width: 380px; }
+
+.login-logo { display: block; width: 100%; max-width: 300px; margin: 0.5rem auto 1.5rem; }
+
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.brand { display: flex; align-items: center; gap: 0.75rem; }
+.brand img { height: 44px; }
+.brand h1 { margin: 0; color: var(--np-violet); letter-spacing: 0.04em; font-weight: 800; font-size: 1.35rem; }
+.brand p { margin: 0.15rem 0 0; color: var(--np-muted); font-size: 0.9rem; }
+
+h2 { font-size: 1.05rem; margin-top: 2rem; color: var(--np-violet-dark); }
+
 form { display: grid; gap: 1rem; }
-label { display: grid; gap: .25rem; font-size: .9rem; }
-input { padding: .5rem; border: 1px solid #cbd2d9; border-radius: 4px; font-size: 1rem; }
-button { padding: .5rem 1rem; border: 0; border-radius: 4px; background: #1d4ed8; color: #fff; font-size: 1rem; cursor: pointer; }
-button:disabled { opacity: .6; }
-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e4e7eb; }
-.error { color: #b91c1c; }
+label { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--np-muted); }
+input { padding: 0.55rem 0.65rem; border: 1px solid var(--np-border); border-radius: 6px; font-size: 1rem; color: var(--np-text); }
+input:focus { outline: 2px solid var(--np-violet); outline-offset: 0; border-color: transparent; }
+
+button {
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--np-violet);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: var(--np-violet-dark); }
+button:disabled { opacity: 0.6; cursor: default; }
+button.secondary { background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); }
+button.secondary:hover { background: var(--np-violet-soft); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th { background: var(--np-violet-soft); color: var(--np-violet-dark); font-weight: 600; }
+th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--np-border); }
+tr:last-child td { border-bottom: 0; }
+
+.tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; margin-right: 0.25rem; }
+.tag-admin { background: var(--np-violet-soft); color: var(--np-violet); }
+.tag-viewer { background: #e5f8fd; color: #0679a0; }
+.tag-active { background: #e8f7ec; color: #1b7a3a; }
+.tag-other { background: #fdeceb; color: var(--np-red); }
+
+.error { color: var(--np-red); margin: 0; }
+.tagline { text-align: center; color: var(--np-muted); font-size: 0.85rem; margin: 1.25rem 0 0; }

@@ -37,3 +37,11 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Bundle the web portal into the jar when it has been built (web/dist), so one service
+// serves both the API and the portal. See the root Dockerfile.
+tasks.processResources {
+    from("../../web/dist") {
+        into("static")
+    }
+}
