@@ -7,6 +7,7 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm, type DocumentFormValues } from '../sales/DocumentForm';
+import { DocumentActions } from '../../components/DocumentActions';
 import type { Bill, BillHeader } from './types';
 
 export function billStatus(b: BillHeader): string {
@@ -112,6 +113,7 @@ function BillDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
       <ErrorText error={error ?? bill.error} />
       {bill.data && h && (
         <>
+          <div className="doc-toolbar"><DocumentActions path={`/api/v1/documents/bills/${id}.pdf`} number={h.number} /></div>
           <div className="detail-grid">
             <div><span>Supplier</span>{h.supplierName}</div>
             <div><span>Supplier invoice</span>{h.supplierInvoiceNumber}</div>

@@ -7,6 +7,7 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from '../sales/DocumentForm';
+import { DocumentActions } from '../../components/DocumentActions';
 import type { OrderHeader, PurchaseOrder } from './types';
 
 export function Orders() {
@@ -106,6 +107,7 @@ function OrderDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: 
       <ErrorText error={error ?? po.error} />
       {po.data && h && (
         <>
+          <div className="doc-toolbar"><DocumentActions path={`/api/v1/documents/purchase-orders/${id}.pdf`} number={h.number} /></div>
           <div className="detail-grid">
             <div><span>Supplier</span>{h.supplierName}</div>
             <div><span>Date</span>{h.orderDate}</div>

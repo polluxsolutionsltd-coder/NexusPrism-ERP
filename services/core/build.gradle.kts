@@ -28,6 +28,9 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     // Compile-time access lets the error handler read PostgreSQL error details.
     implementation("org.postgresql:postgresql")
+    // PDF documents (quotations, invoices, orders...) with built-in fonts, and the eTIMS QR code.
+    implementation("com.github.librepdf:openpdf:3.0.4")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

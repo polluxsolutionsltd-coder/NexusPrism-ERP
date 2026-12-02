@@ -199,3 +199,26 @@ supplier record to a company). With the link in place:
 
 Not yet included: consolidated group reports with intercompany eliminations, which need
 the balances above by counterparty in the ledger and come with group reporting.
+
+## Company profiles and printable documents
+
+Each company has a profile (Overview → select a company) holding its logo, KRA PIN,
+address, phone, email, website and payment details. Users with `entities.manage` can edit
+it; anyone signed in can see the logo.
+
+- **Logos** are uploaded as PNG or JPEG (up to 5 MB) and stored in `legal_entity_logos`
+  as a JPEG of at most 900 × 400 px, decoded with subsampling so even a large upload uses
+  little memory. Demo deployments attach the Pollux and Millenium logos from
+  `services/core/src/main/resources/branding/` to the POLLUX and MILLENIUM companies when
+  they have none.
+- **PDFs** are rendered on the server with OpenPDF at
+  `GET /api/v1/documents/{quotations|invoices|receipts|purchase-orders|bills|payments}/{id}.pdf`
+  (`?download=true` to save rather than view). Every document carries the issuing
+  company's logo and profile. Invoices and credit notes include the KRA eTIMS control unit
+  details and, for live OSCU signatures, the verification QR code. Drafts and cancelled
+  documents are watermarked.
+- In the portal, quotations, invoices, purchase orders and bills have **View PDF**,
+  **Download** and **Print** buttons in their detail panel; receipts and supplier payments
+  have them in each row.
+- PDFs use the built-in PDF fonts and embed the stored JPEG as it is, so a document takes a
+  few hundred kilobytes of memory to produce, which suits the 512 MB free tier.

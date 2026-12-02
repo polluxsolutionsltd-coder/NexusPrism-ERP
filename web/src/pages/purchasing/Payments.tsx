@@ -4,6 +4,7 @@ import { useLoad } from '../../hooks';
 import { money, round2, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel } from '../../components/ui';
 import { AccountSelect } from '../../components/pickers';
+import { DocumentActions } from '../../components/DocumentActions';
 import { useAccountingLookups } from '../accounting/lookups';
 import type { Supplier, BillHeader, PaymentView } from './types';
 import { PAYMENT_METHODS } from '../sales/Receipts';
@@ -21,7 +22,7 @@ export function Payments() {
       <ErrorText error={list.error} />
       {!list.data ? <Loading what="receipts" /> : list.data.length === 0 ? <Empty>No payments yet.</Empty> : (
         <table>
-          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Method</th><th>From</th><th>Reference</th><th className="num">Cash</th><th className="num">Tax withheld</th></tr></thead>
+          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Method</th><th>From</th><th>Reference</th><th className="num">Cash</th><th className="num">Tax withheld</th><th>Document</th></tr></thead>
           <tbody>
             {list.data.map((r) => (
               <tr key={r.id}>
@@ -29,6 +30,7 @@ export function Payments() {
                 <td>{PAYMENT_METHODS.find((m) => m[0] === r.method)?.[1] ?? r.method}</td><td>{r.bankAccountName}</td><td>{r.reference ?? ''}</td>
                 <td className="num">{r.currency} {money(r.amount)}</td>
                 <td className="num">{Number(r.withheldVat) + Number(r.withheldTax) ? money(Number(r.withheldVat) + Number(r.withheldTax)) : ''}</td>
+                <td><DocumentActions compact path={`/api/v1/documents/payments/${r.id}.pdf`} number={r.number} /></td>
               </tr>
             ))}
           </tbody>

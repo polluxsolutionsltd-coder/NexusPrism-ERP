@@ -7,6 +7,7 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from './DocumentForm';
+import { DocumentActions } from '../../components/DocumentActions';
 import type { Quotation, QuotationHeader } from './types';
 
 export function Quotations() {
@@ -96,6 +97,7 @@ function QuotationDetail({ id, onClose, onEdit, onChanged }: { id: string; onClo
       <ErrorText error={error ?? q.error} />
       {q.data && h && (
         <>
+          <div className="doc-toolbar"><DocumentActions path={`/api/v1/documents/quotations/${id}.pdf`} number={h.number} /></div>
           <div className="detail-grid">
             <div><span>Customer</span>{h.customerName}</div>
             <div><span>Date</span>{h.quoteDate}</div>
