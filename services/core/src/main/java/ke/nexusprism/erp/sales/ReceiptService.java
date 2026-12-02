@@ -118,7 +118,7 @@ public class ReceiptService {
                         + inv.balanceDue() + ")");
             }
             BigDecimal before = inv.amountPaid().add(inv.amountCredited());
-            BigDecimal base = SalesInvoiceService.settlementInBase(before, amount, inv.exchangeRate());
+            BigDecimal base = DocumentMath.settlementInBase(before, amount, inv.exchangeRate());
             lines.add(DraftLine.credit(inv.receivableAccountId(), null, inv.number(), base));
             receivableCleared = receivableCleared.add(base);
             allocated = allocated.add(amount);

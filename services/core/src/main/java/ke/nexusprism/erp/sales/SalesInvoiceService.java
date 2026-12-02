@@ -186,7 +186,7 @@ public class SalesInvoiceService {
             }
             receivable = original.receivableAccountId();
             BigDecimal before = original.amountPaid().add(original.amountCredited());
-            receivableAmount = settlementInBase(before, inv.total(), original.exchangeRate());
+            receivableAmount = DocumentMath.settlementInBase(before, inv.total(), original.exchangeRate());
             jdbc.sql("UPDATE sales_invoices SET amount_credited = amount_credited + :amount WHERE id = :id")
                     .param("amount", inv.total())
                     .param("id", original.id())
@@ -263,15 +263,6 @@ public class SalesInvoiceService {
                 "CREDIT_NOTE", invoiceId, null);
         post(id);
         return id;
-    }
-
-    /**
-     * The base-currency amount of receivable that settling {@code amount} more of a document
-     * clears, given {@code before} already settled. Computed as a difference of rounded running
-     * totals, so the pieces always add up exactly to the original receivable.
-     */
-    static BigDecimal settlementInBase(BigDecimal before, BigDecimal amount, BigDecimal rate) {
-        return DocumentMath.toBase(before.add(amount), rate).subtract(DocumentMath.toBase(before, rate));
     }
 
     // ------------------------------------------------------------------------------------

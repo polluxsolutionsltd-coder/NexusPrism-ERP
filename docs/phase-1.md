@@ -90,3 +90,38 @@ again** after the upgrade to see the new sections.
 | POST | `/sales/invoices/{id}/cancel` (drafts) | `sales.manage` |
 | GET / POST | `/sales/receipts?entityId=` | `sales.read` / `sales.post` |
 | GET | `/sales/reports/ar-aging?entityId=&asOf=` | `sales.read` |
+
+## Purchasing and payables
+
+- **Suppliers** are shared by the group, with KRA PIN, currency, payment terms and bank or
+  M-PESA payment details. A supplier can represent another group company.
+- **Purchase orders** (`PO-`) are edited as drafts and need `purchasing.approve` to be
+  approved; the approver and time are recorded. Approved orders are billed, and close by
+  themselves once posted bills cover their total. Unbilled orders can be cancelled.
+- **Supplier bills** record the supplier's own invoice number (a duplicate for the same
+  supplier and company is refused), are drafts until posted (`BILL-`), and are then
+  frozen by the database. Posting debits each line's expense or asset account with its
+  business line, debits VAT input, and credits trade payables (or *due to group
+  companies*).
+- **Payments** (`PAY-`) are allocated to open bills. VAT and income tax withheld from the
+  supplier settle the bill and are booked as liabilities to KRA. Foreign-currency bills
+  clear at their own rate, with the exchange difference booked.
+- **Payables ageing** by days past due.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET / POST | `/purchasing/suppliers` | `purchasing.read` / `purchasing.manage` |
+| PUT | `/purchasing/suppliers/{id}` | `purchasing.manage` |
+| GET / POST | `/purchasing/orders?entityId=&status=` | `purchasing.read` / `purchasing.manage` |
+| PUT | `/purchasing/orders/{id}` (drafts) | `purchasing.manage` |
+| POST | `/purchasing/orders/{id}/approve` | `purchasing.approve` |
+| POST | `/purchasing/orders/{id}/status`, `/purchasing/orders/{id}/bill` | `purchasing.manage` |
+| GET / POST | `/purchasing/bills?entityId=&supplierId=&status=&openOnly=` | `purchasing.read` / `purchasing.manage` |
+| PUT | `/purchasing/bills/{id}` (drafts) | `purchasing.manage` |
+| POST | `/purchasing/bills/{id}/post` | `purchasing.post` |
+| POST | `/purchasing/bills/{id}/cancel` (drafts) | `purchasing.manage` |
+| GET / POST | `/purchasing/payments?entityId=` | `purchasing.read` / `purchasing.post` |
+| GET | `/purchasing/reports/ap-aging?entityId=&asOf=` | `purchasing.read` |
+
+Not yet included: goods received notes and three-way matching, which come with
+inventory in Phase 2, and supplier credit notes.

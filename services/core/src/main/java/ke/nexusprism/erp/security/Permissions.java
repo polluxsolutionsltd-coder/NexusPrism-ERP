@@ -32,13 +32,23 @@ public final class Permissions {
     /** Post invoices and credit notes, and record receipts. */
     public static final String SALES_POST = "sales.post";
 
+    /** View suppliers, purchase orders, bills and payments. */
+    public static final String PURCHASING_READ = "purchasing.read";
+    /** Maintain suppliers, draft purchase orders and draft bills. */
+    public static final String PURCHASING_MANAGE = "purchasing.manage";
+    /** Approve purchase orders. */
+    public static final String PURCHASING_APPROVE = "purchasing.approve";
+    /** Post bills and record supplier payments. */
+    public static final String PURCHASING_POST = "purchasing.post";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
-            SALES_READ, SALES_MANAGE, SALES_POST);
+            SALES_READ, SALES_MANAGE, SALES_POST,
+            PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST);
 
     public static final List<String> READ_ONLY = List.of(
-            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ);
+            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ);
 
     private Permissions() {
     }

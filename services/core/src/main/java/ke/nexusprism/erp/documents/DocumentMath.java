@@ -81,6 +81,15 @@ public final class DocumentMath {
     }
 
     /**
+     * The base-currency amount of a receivable or payable that settling {@code amount} more of
+     * a document clears, given {@code before} already settled. Computed as a difference of
+     * rounded running totals, so the pieces always add up exactly to the original balance.
+     */
+    public static BigDecimal settlementInBase(BigDecimal before, BigDecimal amount, BigDecimal rate) {
+        return toBase(before.add(amount), rate).subtract(toBase(before, rate));
+    }
+
+    /**
      * The exchange rate to use: 1 for the company's base currency, otherwise the rate given,
      * which must be positive.
      */
