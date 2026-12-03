@@ -24,6 +24,13 @@ export interface LegalEntity {
   countryCode: string;
   isActive: boolean;
   booksLockedUntil: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  paymentDetails: string | null;
+  /** When the logo was last changed; null when the company has no logo. */
+  logoUpdatedAt: string | null;
 }
 
 export interface Me {
@@ -39,9 +46,9 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+async function send(path: string, init: RequestInit, token?: string): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
+  if (!headers.has('Content-Type') && !(init.body instanceof Blob)) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
@@ -51,6 +58,11 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string):
       (res.status === 403 ? 'You do not have permission for this. Sign out and in again if your role changed.' : null);
     throw new ApiError(res.status, detail ?? `Request failed (${res.status})`);
   }
+  return res;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const res = await send(path, init, token);
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }
@@ -63,6 +75,12 @@ export function client(token: string) {
       request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }, token),
     put: <T>(path: string, body?: unknown) =>
       request<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) }, token),
+    del: <T>(path: string) => request<T>(path, { method: 'DELETE' }, token),
+    /** Uploads a file as the raw request body, e.g. a logo image. */
+    putFile: <T>(path: string, file: Blob) =>
+      request<T>(path, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } }, token),
+    /** Downloads a binary response such as a PDF or an image. */
+    blob: async (path: string) => (await send(path, {}, token)).blob(),
   };
 }
 

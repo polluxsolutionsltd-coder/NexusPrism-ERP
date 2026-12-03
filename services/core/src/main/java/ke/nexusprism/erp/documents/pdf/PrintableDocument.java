@@ -1,0 +1,54 @@
+package ke.nexusprism.erp.documents.pdf;
+
+import java.util.List;
+
+/**
+ * Everything printed on one business document, already formatted as text. Builders in
+ * {@link DocumentPdfController} fill it from quotations, invoices, orders, bills, receipts
+ * and payments; {@link DocumentPdfRenderer} lays it out the same way for all of them.
+ */
+public record PrintableDocument(
+        Company company,
+        String title,
+        String number,
+        /** Large diagonal text across each page, such as DRAFT or CANCELLED; null for none. */
+        String watermark,
+        String partyHeading,
+        Party party,
+        /** Label and value pairs shown beside the party: dates, references, terms. */
+        List<Field> fields,
+        /** The document lines; null for documents without lines (receipts, payments). */
+        List<Line> lines,
+        /** An extra table, such as the invoices a receipt was applied to; null for none. */
+        Table table,
+        String currency,
+        /** Totals at the foot of the document; the last one is emphasised. */
+        List<Field> totals,
+        String notes,
+        /** Text printed under "Payment details", such as the company's bank account. */
+        String paymentDetails,
+        Etims etims,
+        /** Signature boxes at the end, such as "Prepared by" and "Approved by"; empty for none. */
+        List<String> signatures) {
+
+    public record Company(String name, String taxPin, String address, String phone, String email, String website,
+            byte[] logo) {
+    }
+
+    public record Party(String name, String taxPin, String address, String email, String phone) {
+    }
+
+    public record Field(String label, String value) {
+    }
+
+    public record Line(String number, String itemCode, String description, String quantity, String unitPrice,
+            String discount, String tax, String amount) {
+    }
+
+    public record Table(String heading, List<String> columns, List<List<String>> rows) {
+    }
+
+    /** KRA eTIMS signature details for a tax invoice or credit note. */
+    public record Etims(String heading, List<Field> fields, String verificationUrl, String note) {
+    }
+}

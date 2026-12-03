@@ -1,8 +1,11 @@
 package ke.nexusprism.erp.demo;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
+import ke.nexusprism.erp.entities.LogoImages;
 import ke.nexusprism.erp.identity.RoleRepository;
 import ke.nexusprism.erp.identity.UserRepository;
 import ke.nexusprism.erp.platform.PlatformController;
@@ -12,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -25,6 +29,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DemoDataSeeder {
 
     public static final String SLUG = "pollux-group";
+
+    private static final Map<String, String> LOGOS = Map.of(
+            "POLLUX", "branding/pollux.jpg",
+            "MILLENIUM", "branding/millenium.jpg");
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
@@ -63,6 +71,7 @@ public class DemoDataSeeder {
         UUID existing = jdbc.sql("SELECT resolve_tenant_id(:slug)").param("slug", SLUG).query(UUID.class).optional().orElse(null);
         if (existing != null) {
             log.info("Demo organisation '{}' already exists", SLUG);
+            attachLogos(existing);
             return;
         }
 
@@ -80,6 +89,26 @@ public class DemoDataSeeder {
             return null;
         }));
         log.info("Created demo organisation '{}'", SLUG);
+        attachLogos(created.tenantId());
+    }
+
+    /** Gives Pollux and Millenium their logos, unless someone has already set one. */
+    void attachLogos(UUID tenantId) {
+        TenantContext.callAs(tenantId, () -> tx.execute(status -> {
+            for (var entity : entities.findAll()) {
+                String resource = LOGOS.get(entity.code());
+                if (resource == null || entity.hasLogo()) {
+                    continue;
+                }
+                try (var in = new ClassPathResource(resource).getInputStream()) {
+                    entities.saveLogo(entity.id(), LogoImages.normalise(in.readAllBytes()));
+                    log.info("Added the {} logo", entity.code());
+                } catch (IOException e) {
+                    log.warn("Could not read {}: {}", resource, e.getMessage());
+                }
+            }
+            return null;
+        }));
     }
 
     private static boolean isBlank(String s) {

@@ -7,6 +7,7 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from './DocumentForm';
+import { DocumentActions } from '../../components/DocumentActions';
 import { EtimsStatus } from '../etims/EtimsStatus';
 import type { Invoice, InvoiceHeader } from './types';
 
@@ -154,6 +155,7 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
       <ErrorText error={error ?? invoice.error} />
       {inv && h && (
         <>
+          <div className="doc-toolbar"><DocumentActions path={`/api/v1/documents/invoices/${id}.pdf`} number={h.number} /></div>
           <div className="detail-grid">
             <div><span>Customer</span>{h.customerName}</div>
             <div><span>Date</span>{h.invoiceDate}</div>
