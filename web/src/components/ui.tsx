@@ -67,6 +67,13 @@ const STATUS_TONE: Record<string, string> = {
   FAILED: 'bad',
   INACTIVE: 'bad',
   DISABLED: 'bad',
+  PASS: 'good',
+  FAIL: 'bad',
+  PASSED: 'good',
+  ISSUED: 'good',
+  SIGNED: 'good',
+  INSTALLED: 'info',
+  PLANNED: 'neutral',
 };
 
 export function StatusTag({ status }: { status: string }) {

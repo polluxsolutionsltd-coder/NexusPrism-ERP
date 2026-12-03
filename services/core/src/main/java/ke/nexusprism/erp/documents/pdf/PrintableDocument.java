@@ -31,13 +31,22 @@ public record PrintableDocument(
         /** Signature boxes at the end, such as "Prepared by" and "Approved by"; empty for none. */
         List<String> signatures,
         /** Further tables after the first, such as a commission projection; empty for none. */
-        List<Table> moreTables) {
+        List<Table> moreTables,
+        /** A signature captured on screen, such as a customer accepting a handover; null for none. */
+        Signed signed) {
+
+    public PrintableDocument(Company company, String title, String number, String watermark, String partyHeading,
+            Party party, List<Field> fields, List<Line> lines, Table table, String currency, List<Field> totals,
+            String notes, String paymentDetails, Etims etims, List<String> signatures, List<Table> moreTables) {
+        this(company, title, number, watermark, partyHeading, party, fields, lines, table, currency, totals, notes,
+                paymentDetails, etims, signatures, moreTables, null);
+    }
 
     public PrintableDocument(Company company, String title, String number, String watermark, String partyHeading,
             Party party, List<Field> fields, List<Line> lines, Table table, String currency, List<Field> totals,
             String notes, String paymentDetails, Etims etims, List<String> signatures) {
         this(company, title, number, watermark, partyHeading, party, fields, lines, table, currency, totals, notes,
-                paymentDetails, etims, signatures, List.of());
+                paymentDetails, etims, signatures, List.of(), null);
     }
 
     public record Company(String name, String taxPin, String address, String phone, String email, String website,
@@ -55,6 +64,10 @@ public record PrintableDocument(
     }
 
     public record Table(String heading, List<String> columns, List<List<String>> rows) {
+    }
+
+    /** A signature image (PNG) with who signed and when. */
+    public record Signed(String heading, byte[] image, String name, String detail) {
     }
 
     /** KRA eTIMS signature details for a tax invoice or credit note. */

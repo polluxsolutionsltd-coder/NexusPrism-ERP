@@ -211,3 +211,34 @@ code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0
 tr.group-row th { text-align: left; font-weight: 700; color: var(--np-violet-dark); background: #faf8ff; }
 .nowrap { white-space: nowrap; }
 td.nowrap button.link + button.link { margin-left: 0.75rem; }
+
+/* Builds: power and cooling load bars, rack elevations, port schedule and signature pad. */
+.load { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.load-bar { display: inline-block; width: 5rem; height: 0.5rem; border-radius: 999px; background: #eee; overflow: hidden; }
+.load-fill { display: block; height: 100%; }
+.load-fill.ok { background: #2e9e57; }
+.load-fill.near { background: #e0a100; }
+.load-fill.over { background: var(--np-red); }
+tr.selected td { background: var(--np-violet-soft); }
+.rack-layout { display: grid; grid-template-columns: minmax(14rem, 22rem) 1fr; gap: 1.25rem; align-items: start; }
+@media (max-width: 700px) { .rack-layout { grid-template-columns: 1fr; } }
+.rack { border: 6px solid #3a3a48; border-radius: 4px; background: #23232e; padding: 2px; }
+.ru { display: flex; align-items: center; gap: 0.5rem; height: 1.25rem; box-sizing: border-box; font-size: 0.75rem; border-bottom: 1px solid #2f2f3c; }
+.ru-n { width: 2.6rem; flex: none; text-align: right; color: #8a8aa0; font-variant-numeric: tabular-nums; padding-right: 0.3rem; }
+.ru.empty { cursor: pointer; }
+.ru.empty:hover { background: #33334a; }
+.ru.item { background: #e9e4ff; color: #2a1a66; border: 1px solid #b9a8ff; border-radius: 2px; cursor: pointer; overflow: hidden; }
+.ru.item .ru-n { color: #6a5ca8; }
+.ru.item.kind-switch { background: #dff3ff; border-color: #8cc8ef; }
+.ru.item.kind-server, .ru.item.kind-storage { background: #e8f7ec; border-color: #9cd3ad; }
+.ru.item.kind-ups, .ru.item.kind-pdu { background: #fff1d6; border-color: #f0c56b; }
+.ru-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ru-meta { margin-left: auto; padding-right: 0.4rem; color: #5a5a70; white-space: nowrap; }
+.grid-form.compact { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); margin-top: 0; }
+.bulk-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; border-radius: 8px; background: var(--np-violet-soft); }
+p.pre { white-space: pre-wrap; margin: 0.25rem 0 0.75rem; }
+.sign-form { border-top: 1px solid var(--np-border); padding-top: 0.75rem; margin-top: 1rem; }
+.signature-pad { display: block; width: 100%; max-width: 32rem; height: 10rem; border: 1px dashed var(--np-border); border-radius: 8px; background: #fff; touch-action: none; cursor: crosshair; }
+label.check input { width: auto; flex: none; }
+.detail-grid div span.load { display: inline-flex; font-size: inherit; color: inherit; }
+.detail-grid div span.load-bar { display: inline-block; }

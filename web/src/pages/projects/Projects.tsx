@@ -9,6 +9,10 @@ import { Billing } from './Billing';
 import { Boq } from './Boq';
 import { Sprints } from './Sprints';
 import { Costing } from './Costing';
+import { Build } from './Build';
+import { PortSchedule } from './PortSchedule';
+import { Certificates } from './Certificates';
+import { Handover } from './Handover';
 import { Requisitions } from './Requisitions';
 import { Timesheets } from './Timesheets';
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
@@ -100,6 +104,10 @@ const PROJECT_TABS: [string, string][] = [
   ['sprints', 'Sprints'],
   ['billing', 'Billing'],
   ['costing', 'Job costing'],
+  ['build', 'Build'],
+  ['ports', 'Port schedule'],
+  ['certificates', 'Certificates'],
+  ['handover', 'Handover'],
 ];
 
 function ProjectView({ id }: { id: string }) {
@@ -156,6 +164,10 @@ function ProjectView({ id }: { id: string }) {
       {tab === 'sprints' && <Sprints projectId={id} />}
       {tab === 'billing' && <Billing projectId={id} />}
       {tab === 'costing' && <Costing projectId={id} />}
+      {tab === 'build' && <Build projectId={id} />}
+      {tab === 'ports' && <PortSchedule projectId={id} />}
+      {tab === 'certificates' && <Certificates projectId={id} />}
+      {tab === 'handover' && <Handover projectId={id} />}
       {tab === 'overview' && (
         <>
         <div className="detail-grid">
