@@ -24,6 +24,21 @@ export function AccountingSettings() {
     }
   }
 
+  async function changeLine(l: { id: string; name: string; isActive: boolean }, patch: { name?: string; isActive?: boolean }) {
+    setError(null);
+    try {
+      await api.put(`/api/v1/accounting/business-lines/${l.id}`, { name: l.name, isActive: l.isActive, ...patch });
+      businessLines.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  function renameLine(l: { id: string; name: string; isActive: boolean }) {
+    const name = prompt('New name for this business line', l.name);
+    if (name && name.trim() && name !== l.name) changeLine(l, { name: name.trim() });
+  }
+
   async function addLine(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -47,12 +62,24 @@ export function AccountingSettings() {
       {saved && <p className="muted">{saved}</p>}
 
       <PageHeader title="Business lines" />
-      <p className="muted">Every journal line can carry a business line, so profit and loss can be split by line of business. They are shared by all companies.</p>
+      <p className="muted">
+        Every quotation, invoice, receipt, purchase order, bill and payment names the business line it belongs to, and it is
+        printed on the document. Lines without their own business line take the document's, so profit and loss splits by line
+        of business. Business lines are shared by all companies; one that is switched off can no longer be chosen.
+      </p>
       <table>
-        <thead><tr><th>Code</th><th>Name</th><th>Status</th></tr></thead>
+        <thead><tr><th>Code</th><th>Name</th><th>Status</th>{manage && <th />}</tr></thead>
         <tbody>
           {(businessLines.data ?? []).map((l) => (
-            <tr key={l.id}><td>{l.code}</td><td>{l.name}</td><td><StatusTag status={l.isActive ? 'ACTIVE' : 'INACTIVE'} /></td></tr>
+            <tr key={l.id}>
+              <td>{l.code}</td><td>{l.name}</td><td><StatusTag status={l.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
+              {manage && (
+                <td>
+                  <button type="button" className="link" onClick={() => renameLine(l)}>Rename</button>{' '}
+                  <button type="button" className="link" onClick={() => changeLine(l, { isActive: !l.isActive })}>{l.isActive ? 'Switch off' : 'Switch on'}</button>
+                </td>
+              )}
+            </tr>
           ))}
         </tbody>
       </table>

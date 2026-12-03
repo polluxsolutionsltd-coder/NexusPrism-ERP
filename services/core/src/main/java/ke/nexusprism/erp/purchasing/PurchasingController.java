@@ -55,12 +55,14 @@ public class PurchasingController {
     public List<SupplierBillService.Header> list(@RequestParam UUID entityId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "false") boolean openOnly) {
+            @RequestParam(defaultValue = "false") boolean openOnly,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return jdbc.sql(SupplierBillService.HEADER_SQL + """
                  WHERE b.legal_entity_id = :entity
                    AND (CAST(:supplier AS uuid) IS NULL OR b.supplier_id = :supplier)
                    AND (CAST(:status AS text) IS NULL OR b.status = :status)
+                   AND (CAST(:businessLine AS uuid) IS NULL OR b.business_line_id = :businessLine)
                    AND (NOT :openOnly OR (b.status = 'POSTED' AND b.total > b.amount_paid + b.amount_credited))
                  ORDER BY b.bill_date DESC, b.created_at DESC
                  LIMIT 500
@@ -69,6 +71,7 @@ public class PurchasingController {
                 .param("supplier", supplierId)
                 .param("status", status)
                 .param("openOnly", openOnly)
+                .param("businessLine", businessLineId)
                 .query(SupplierBillService.Header.class)
                 .list();
     }
@@ -120,9 +123,10 @@ public class PurchasingController {
     @GetMapping("/payments")
     @PreAuthorize("hasAuthority('purchasing.read')")
     @Transactional(readOnly = true)
-    public List<SupplierPaymentService.PaymentView> payments(@RequestParam UUID entityId) {
+    public List<SupplierPaymentService.PaymentView> payments(@RequestParam UUID entityId,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
-        return payments.list(entityId);
+        return payments.list(entityId, businessLineId);
     }
 
     @GetMapping("/payments/{id}")
@@ -140,7 +144,7 @@ public class PurchasingController {
         return payments.get(payments.record(new SupplierPaymentService.PaymentInput(request.entityId(),
                 request.supplierId(), request.paymentDate(), request.currency(), request.exchangeRate(),
                 request.method(), request.reference(), request.bankAccountId(), request.amount(),
-                request.withheldVat(), request.withheldTax(), request.allocations())));
+                request.withheldVat(), request.withheldTax(), request.businessLineId(), request.allocations())));
     }
 
     // ---- payables ageing ---------------------------------------------------------------------
@@ -149,25 +153,25 @@ public class PurchasingController {
     @PreAuthorize("hasAuthority('purchasing.read')")
     @Transactional(readOnly = true)
     public List<SalesInvoiceController.AgingRow> aging(@RequestParam UUID entityId,
-            @RequestParam(required = false) LocalDate asOf) {
+            @RequestParam(required = false) LocalDate asOf, @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return SalesInvoiceController.agingRows(jdbc, "supplier_bills", "supplier_id", "suppliers", "bill_date", "",
-                entityId, asOf);
+                entityId, asOf, businessLineId);
     }
 
     public record BillRequest(@NotNull UUID entityId, @NotNull UUID supplierId, @NotBlank String supplierInvoiceNumber,
             LocalDate billDate, LocalDate dueDate, String currency, BigDecimal exchangeRate, String notes,
-            @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines) {
 
         SupplierBillService.BillInput toInput() {
             return new SupplierBillService.BillInput(entityId, supplierId, supplierInvoiceNumber, billDate, dueDate,
-                    currency, exchangeRate, null, notes, lines);
+                    currency, exchangeRate, null, notes, businessLineId, lines);
         }
     }
 
     public record PaymentRequest(@NotNull UUID entityId, @NotNull UUID supplierId, LocalDate paymentDate,
             String currency, BigDecimal exchangeRate, String method, String reference, @NotNull UUID bankAccountId,
-            @NotNull BigDecimal amount, BigDecimal withheldVat, BigDecimal withheldTax,
+            @NotNull BigDecimal amount, BigDecimal withheldVat, BigDecimal withheldTax, UUID businessLineId,
             @NotEmpty List<SupplierPaymentService.Allocation> allocations) {
     }
 }

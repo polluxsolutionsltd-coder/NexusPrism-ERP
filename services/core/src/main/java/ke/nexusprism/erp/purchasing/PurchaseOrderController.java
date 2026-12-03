@@ -13,6 +13,7 @@ import java.util.UUID;
 import ke.nexusprism.erp.accounting.AccountRepository;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -62,26 +63,30 @@ public class PurchaseOrderController {
     private static final String HEADER_SQL = """
             SELECT po.id, po.legal_entity_id, po.number, po.supplier_id, s.name AS supplier_name, po.order_date,
                    po.expected_date, po.currency, po.exchange_rate, po.status, po.reference, po.notes, po.subtotal,
-                   po.tax_total, po.total,
+                   po.tax_total, po.total, po.business_line_id, bl.name AS business_line_name,
                    (SELECT coalesce(sum(b.total), 0) FROM supplier_bills b
                     WHERE b.purchase_order_id = po.id AND b.status = 'POSTED') AS billed,
                    u.full_name AS approved_by_name, po.approved_at, po.created_at
             FROM purchase_orders po
             JOIN suppliers s ON s.id = po.supplier_id
             LEFT JOIN users u ON u.id = po.approved_by
+            LEFT JOIN business_lines bl ON bl.id = po.business_line_id
             """;
 
     @GetMapping
     @PreAuthorize("hasAuthority('purchasing.read')")
     @Transactional(readOnly = true)
-    public List<Header> list(@RequestParam UUID entityId, @RequestParam(required = false) String status) {
+    public List<Header> list(@RequestParam UUID entityId, @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return jdbc.sql(HEADER_SQL + """
                  WHERE po.legal_entity_id = :entity AND (CAST(:status AS text) IS NULL OR po.status = :status)
+                   AND (CAST(:businessLine AS uuid) IS NULL OR po.business_line_id = :businessLine)
                  ORDER BY po.order_date DESC, po.number DESC LIMIT 500
                 """)
                 .param("entity", entityId)
                 .param("status", status)
+                .param("businessLine", businessLineId)
                 .query(Header.class)
                 .list();
     }
@@ -118,15 +123,17 @@ public class PurchaseOrderController {
         }
         String currency = currency(request.currency(), supplier.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
-        var totals = DocumentMath.calculate(request.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
+        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
         SupplierBillService.checkAccounts(accounts, entity.id(), totals);
         UUID id = UUID.randomUUID();
         String number = sequences.next(entity.id(), "PO");
         jdbc.sql("""
                 INSERT INTO purchase_orders (id, tenant_id, legal_entity_id, number, supplier_id, order_date,
-                    expected_date, currency, exchange_rate, reference, notes, subtotal, tax_total, total, created_by)
+                    expected_date, currency, exchange_rate, reference, notes, subtotal, tax_total, total, created_by,
+                    business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :supplier, :date, :expected, :currency, :rate, :reference,
-                    :notes, :subtotal, :tax, :total, :user)
+                    :notes, :subtotal, :tax, :total, :user, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -143,6 +150,7 @@ public class PurchaseOrderController {
                 .param("tax", totals.taxTotal())
                 .param("total", totals.total())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("businessLine", businessLine)
                 .update();
         insertLines(id, entity.id(), totals);
         audit.record(AuthenticatedUser.userId(), "PO_CREATED", "purchase_order", id,
@@ -159,15 +167,17 @@ public class PurchaseOrderController {
         var supplier = SupplierController.find(jdbc, request.supplierId());
         String currency = currency(request.currency(), supplier.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
-        var totals = DocumentMath.calculate(request.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
+        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
         SupplierBillService.checkAccounts(accounts, entity.id(), totals);
         jdbc.sql("""
                 UPDATE purchase_orders SET supplier_id = :supplier, order_date = :date, expected_date = :expected,
                        currency = :currency, exchange_rate = :rate, reference = :reference, notes = :notes,
-                       subtotal = :subtotal, tax_total = :tax, total = :total
+                       subtotal = :subtotal, tax_total = :tax, total = :total, business_line_id = :businessLine
                 WHERE id = :id
                 """)
                 .param("id", id)
+                .param("businessLine", businessLine)
                 .param("supplier", supplier.id())
                 .param("date", request.orderDate() != null ? request.orderDate() : current.orderDate())
                 .param("expected", request.expectedDate())
@@ -238,7 +248,7 @@ public class PurchaseOrderController {
                 .toList();
         UUID billId = bills.createDraft(new SupplierBillService.BillInput(h.legalEntityId(), h.supplierId(),
                 request.supplierInvoiceNumber(), request.billDate(), null, h.currency(), h.exchangeRate(), id,
-                h.reference(), lines));
+                h.reference(), h.businessLineId(), lines));
         return bills.get(billId);
     }
 
@@ -285,7 +295,7 @@ public class PurchaseOrderController {
 
     public record OrderRequest(@NotNull UUID entityId, @NotNull UUID supplierId, LocalDate orderDate,
             LocalDate expectedDate, String currency, BigDecimal exchangeRate, String reference, String notes,
-            @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines) {
     }
 
     public record StatusChange(@NotBlank String status) {
@@ -297,7 +307,8 @@ public class PurchaseOrderController {
     public record Header(UUID id, UUID legalEntityId, String number, UUID supplierId, String supplierName,
             LocalDate orderDate, LocalDate expectedDate, String currency, BigDecimal exchangeRate, String status,
             String reference, String notes, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
-            BigDecimal billed, String approvedByName, OffsetDateTime approvedAt, OffsetDateTime createdAt) {
+            BigDecimal billed, String approvedByName, OffsetDateTime approvedAt, OffsetDateTime createdAt,
+            UUID businessLineId, String businessLineName) {
     }
 
     public record PurchaseOrder(Header header, List<SupplierBillService.LineView> lines) {

@@ -14,6 +14,7 @@ import ke.nexusprism.erp.accounting.LedgerService.DraftLine;
 import ke.nexusprism.erp.accounting.Money;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
 import ke.nexusprism.erp.security.AuthenticatedUser;
@@ -57,7 +58,7 @@ public class ReceiptService {
 
     public record ReceiptInput(UUID entityId, UUID customerId, LocalDate receiptDate, String currency,
             BigDecimal exchangeRate, String method, String reference, UUID bankAccountId, BigDecimal amount,
-            BigDecimal withheldVat, BigDecimal withheldTax, List<Allocation> allocations) {
+            BigDecimal withheldVat, BigDecimal withheldTax, UUID businessLineId, List<Allocation> allocations) {
     }
 
     public record Allocation(UUID invoiceId, BigDecimal amount) {
@@ -96,6 +97,7 @@ public class ReceiptService {
         BigDecimal allocated = Money.ZERO;
         BigDecimal receivableCleared = Money.ZERO;
         var seen = new HashSet<UUID>();
+        var invoiceLines = new ArrayList<UUID>();
         List<Allocation> allocations = new ArrayList<>();
         for (Allocation a : in.allocations()) {
             BigDecimal amount = Money.of(a.amount());
@@ -123,6 +125,7 @@ public class ReceiptService {
             receivableCleared = receivableCleared.add(base);
             allocated = allocated.add(amount);
             allocations.add(new Allocation(inv.id(), amount));
+            invoiceLines.add(inv.businessLineId());
             jdbc.sql("UPDATE sales_invoices SET amount_paid = amount_paid + :amount WHERE id = :id")
                     .param("amount", amount).param("id", inv.id()).update();
         }
@@ -130,6 +133,10 @@ public class ReceiptService {
             throw unprocessable("Allocations (" + allocated + ") must equal the cash received plus tax withheld ("
                     + settled + ")");
         }
+
+        // A receipt for invoices of one business line belongs to it, unless another was chosen.
+        UUID businessLine = in.businessLineId() != null ? BusinessLines.requireActive(jdbc, in.businessLineId())
+                : BusinessLines.common(invoiceLines);
 
         BigDecimal cashBase = DocumentMath.toBase(cash, rate);
         BigDecimal wVatBase = DocumentMath.toBase(wVat, rate);
@@ -151,9 +158,9 @@ public class ReceiptService {
         jdbc.sql("""
                 INSERT INTO customer_receipts (id, tenant_id, legal_entity_id, number, customer_id, receipt_date,
                     currency, exchange_rate, method, reference, bank_account_id, amount, withheld_vat, withheld_tax,
-                    journal_entry_id, created_by)
+                    journal_entry_id, created_by, business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :customer, :date, :currency, :rate, :method, :reference,
-                    :bank, :amount, :wVat, :wTax, :entry, :user)
+                    :bank, :amount, :wVat, :wTax, :entry, :user, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -171,6 +178,7 @@ public class ReceiptService {
                 .param("wTax", wTax)
                 .param("entry", entry.id())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("businessLine", businessLine)
                 .update();
         for (Allocation a : allocations) {
             jdbc.sql("""
@@ -192,7 +200,8 @@ public class ReceiptService {
     public record ReceiptView(UUID id, UUID legalEntityId, String number, UUID customerId, String customerName,
             LocalDate receiptDate, String currency, BigDecimal exchangeRate, String method, String reference,
             UUID bankAccountId, String bankAccountName, BigDecimal amount, BigDecimal withheldVat,
-            BigDecimal withheldTax, UUID journalEntryId, OffsetDateTime createdAt) {
+            BigDecimal withheldTax, UUID journalEntryId, OffsetDateTime createdAt, UUID businessLineId,
+            String businessLineName) {
     }
 
     public record AllocationView(UUID invoiceId, String invoiceNumber, BigDecimal amount) {
@@ -204,15 +213,22 @@ public class ReceiptService {
     static final String SELECT = """
             SELECT r.id, r.legal_entity_id, r.number, r.customer_id, c.name AS customer_name, r.receipt_date,
                    r.currency, r.exchange_rate, r.method, r.reference, r.bank_account_id, a.name AS bank_account_name,
-                   r.amount, r.withheld_vat, r.withheld_tax, r.journal_entry_id, r.created_at
+                   r.amount, r.withheld_vat, r.withheld_tax, r.journal_entry_id, r.created_at,
+                   r.business_line_id, bl.name AS business_line_name
             FROM customer_receipts r
             JOIN customers c ON c.id = r.customer_id
             JOIN accounts a ON a.id = r.bank_account_id
+            LEFT JOIN business_lines bl ON bl.id = r.business_line_id
             """;
 
-    public List<ReceiptView> list(UUID entityId) {
-        return jdbc.sql(SELECT + " WHERE r.legal_entity_id = :entity ORDER BY r.receipt_date DESC, r.number DESC LIMIT 500")
+    public List<ReceiptView> list(UUID entityId, UUID businessLineId) {
+        return jdbc.sql(SELECT + """
+                 WHERE r.legal_entity_id = :entity
+                   AND (CAST(:businessLine AS uuid) IS NULL OR r.business_line_id = :businessLine)
+                 ORDER BY r.receipt_date DESC, r.number DESC LIMIT 500
+                """)
                 .param("entity", entityId)
+                .param("businessLine", businessLineId)
                 .query(ReceiptView.class)
                 .list();
     }

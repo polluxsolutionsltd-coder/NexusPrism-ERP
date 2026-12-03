@@ -3,6 +3,7 @@ import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { addDays, today } from '../../format';
 import { ErrorText, Panel } from '../../components/ui';
+import { BusinessLineSelect } from '../../components/pickers';
 import { blankLine, LineEditor, toRequestLines, type LineDraft } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 
@@ -14,6 +15,8 @@ export interface DocumentFormValues {
   exchangeRate: string;
   reference: string;
   notes: string;
+  /** The business line the document belongs to; lines without their own take it. */
+  businessLineId: string;
   /** A document-specific field, such as the supplier's invoice number on a bill. */
   extra: string;
   lines: LineDraft[];
@@ -74,6 +77,7 @@ export function DocumentForm({
     exchangeRate: '',
     reference: '',
     notes: '',
+    businessLineId: '',
     extra: '',
     lines: [blankLine()],
     ...initial,
@@ -102,6 +106,7 @@ export function DocumentForm({
         exchangeRate: foreign ? v.exchangeRate || null : null,
         reference: v.reference || null,
         notes: v.notes || null,
+        businessLineId: v.businessLineId || null,
         lines: toRequestLines(v.lines),
       });
     } catch (err) {
@@ -130,6 +135,10 @@ export function DocumentForm({
           {foreign && (
             <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={v.exchangeRate} onChange={(e) => set({ exchangeRate: e.target.value })} placeholder="e.g. 129.35" required /></label>
           )}
+          <label>
+            Business line
+            <BusinessLineSelect lines={businessLines.data ?? []} value={v.businessLineId} onChange={(id) => set({ businessLineId: id })} emptyLabel="Choose…" required />
+          </label>
           <label className="wide">Reference<input value={v.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="Customer PO, tender or project" /></label>
           {extraFields?.(v, set)}
         </div>
@@ -141,6 +150,7 @@ export function DocumentForm({
           accountFilter={accountType ? (a) => a.type === accountType : undefined}
           accountLabel={accountLabel}
           currency={v.currency}
+          lineBusinessLineLabel="Same as document"
         />
         <label>Notes<textarea rows={2} value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
         <ErrorText error={error} />

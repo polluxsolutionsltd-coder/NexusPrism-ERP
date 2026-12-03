@@ -13,6 +13,7 @@ import ke.nexusprism.erp.accounting.LedgerService.DraftLine;
 import ke.nexusprism.erp.accounting.Money;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -58,7 +59,8 @@ public class SalesInvoiceService {
     }
 
     public record InvoiceInput(UUID entityId, UUID customerId, LocalDate invoiceDate, LocalDate dueDate,
-            String currency, BigDecimal exchangeRate, String reference, String notes, List<LineInput> lines) {
+            String currency, BigDecimal exchangeRate, String reference, String notes, UUID businessLineId,
+            List<LineInput> lines) {
     }
 
     // ------------------------------------------------------------------------------------
@@ -78,7 +80,8 @@ public class SalesInvoiceService {
         LocalDate date = in.invoiceDate() != null ? in.invoiceDate() : LocalDate.now();
         String currency = blank(in.currency()) ? customer.currency() : in.currency().toUpperCase();
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), in.exchangeRate());
-        var totals = calculate(in.entityId(), in.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, in.businessLineId());
+        var totals = calculate(in.entityId(), DocumentMath.withBusinessLine(in.lines(), businessLine));
         LocalDate due = in.dueDate() != null ? in.dueDate() : date.plusDays(customer.paymentTermsDays());
         if (due.isBefore(date)) {
             throw unprocessable("The due date cannot be before the invoice date");
@@ -88,9 +91,9 @@ public class SalesInvoiceService {
         jdbc.sql("""
                 INSERT INTO sales_invoices (id, tenant_id, legal_entity_id, number, kind, customer_id, invoice_date,
                     due_date, currency, exchange_rate, quotation_id, original_invoice_id, reference, notes,
-                    subtotal, tax_total, total, created_by)
+                    subtotal, tax_total, total, created_by, business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :kind, :customer, :date, :due, :currency, :rate, :quotation,
-                    :original, :reference, :notes, :subtotal, :tax, :total, :user)
+                    :original, :reference, :notes, :subtotal, :tax, :total, :user, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -110,6 +113,7 @@ public class SalesInvoiceService {
                 .param("tax", totals.taxTotal())
                 .param("total", totals.total())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("businessLine", businessLine)
                 .update();
         insertLines(id, in.entityId(), totals.lines());
         return id;
@@ -126,7 +130,8 @@ public class SalesInvoiceService {
         LocalDate date = in.invoiceDate() != null ? in.invoiceDate() : current.invoiceDate();
         String currency = blank(in.currency()) ? customer.currency() : in.currency().toUpperCase();
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), in.exchangeRate());
-        var totals = calculate(current.legalEntityId(), in.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, in.businessLineId());
+        var totals = calculate(current.legalEntityId(), DocumentMath.withBusinessLine(in.lines(), businessLine));
         LocalDate due = in.dueDate() != null ? in.dueDate() : date.plusDays(customer.paymentTermsDays());
         if (due.isBefore(date)) {
             throw unprocessable("The due date cannot be before the invoice date");
@@ -134,10 +139,11 @@ public class SalesInvoiceService {
         jdbc.sql("""
                 UPDATE sales_invoices SET customer_id = :customer, invoice_date = :date, due_date = :due,
                        currency = :currency, exchange_rate = :rate, reference = :reference, notes = :notes,
-                       subtotal = :subtotal, tax_total = :tax, total = :total
+                       subtotal = :subtotal, tax_total = :tax, total = :total, business_line_id = :businessLine
                 WHERE id = :id
                 """)
                 .param("id", id)
+                .param("businessLine", businessLine)
                 .param("customer", customer.id())
                 .param("date", date)
                 .param("due", due)
@@ -259,7 +265,8 @@ public class SalesInvoiceService {
                         .toList();
         LocalDate creditDate = date != null ? date : LocalDate.now();
         UUID id = createDraft(new InvoiceInput(original.legalEntityId(), original.customerId(), creditDate, creditDate,
-                original.currency(), original.exchangeRate(), "Credit for " + original.number(), reason, creditLines),
+                original.currency(), original.exchangeRate(), "Credit for " + original.number(), reason,
+                original.businessLineId(), creditLines),
                 "CREDIT_NOTE", invoiceId, null);
         post(id);
         return id;
@@ -274,7 +281,7 @@ public class SalesInvoiceService {
             String status, UUID quotationId, UUID originalInvoiceId, String reference, String notes,
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid,
             BigDecimal amountCredited, BigDecimal balanceDue, UUID receivableAccountId, UUID journalEntryId,
-            OffsetDateTime postedAt, OffsetDateTime createdAt) {
+            OffsetDateTime postedAt, OffsetDateTime createdAt, UUID businessLineId, String businessLineName) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
@@ -291,8 +298,10 @@ public class SalesInvoiceService {
                    i.reference, i.notes, i.subtotal, i.tax_total, i.total, i.amount_paid, i.amount_credited,
                    CASE WHEN i.kind = 'INVOICE' AND i.status = 'POSTED'
                         THEN i.total - i.amount_paid - i.amount_credited ELSE 0 END AS balance_due,
-                   i.receivable_account_id, i.journal_entry_id, i.posted_at, i.created_at
+                   i.receivable_account_id, i.journal_entry_id, i.posted_at, i.created_at,
+                   i.business_line_id, bl.name AS business_line_name
             FROM sales_invoices i JOIN customers c ON c.id = i.customer_id
+            LEFT JOIN business_lines bl ON bl.id = i.business_line_id
             """;
 
     public Header header(UUID id, boolean forUpdate) {

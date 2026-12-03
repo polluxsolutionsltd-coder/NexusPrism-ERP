@@ -12,6 +12,7 @@ import java.util.UUID;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
 import ke.nexusprism.erp.security.AuthenticatedUser;
+import ke.nexusprism.erp.web.ApiException;
 import ke.nexusprism.erp.tenancy.TenantContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -104,6 +105,26 @@ public class ChartController {
         return created;
     }
 
+    /** Renames a business line, or stops it being chosen for new documents. */
+    @PutMapping("/business-lines/{id}")
+    @PreAuthorize("hasAuthority('accounting.manage')")
+    @Transactional
+    public BusinessLine updateBusinessLine(@PathVariable UUID id, @Valid @RequestBody BusinessLineChange request) {
+        var updated = jdbc.sql("""
+                UPDATE business_lines SET name = :name, is_active = :active WHERE id = :id
+                RETURNING id, code, name, is_active
+                """)
+                .param("id", id)
+                .param("name", request.name().trim())
+                .param("active", request.isActive())
+                .query(BusinessLine.class)
+                .optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Business line not found"));
+        audit.record(AuthenticatedUser.userId(), "BUSINESS_LINE_UPDATED", "business_line", id,
+                Map.of("name", updated.name(), "active", updated.isActive()));
+        return updated;
+    }
+
     /** Refuses any journal dated on or before {@code lockedUntil} for the company; null unlocks. */
     @PutMapping("/lock-date")
     @PreAuthorize("hasAuthority('accounting.manage')")
@@ -133,6 +154,9 @@ public class ChartController {
     }
 
     public record NewBusinessLine(@NotBlank @Pattern(regexp = "[A-Za-z0-9_]{2,20}") String code, @NotBlank String name) {
+    }
+
+    public record BusinessLineChange(@NotBlank String name, boolean isActive) {
     }
 
     public record LockDate(@NotNull UUID entityId, LocalDate lockedUntil) {

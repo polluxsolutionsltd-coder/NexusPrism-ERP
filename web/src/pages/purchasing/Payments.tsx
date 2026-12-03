@@ -3,7 +3,7 @@ import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { money, round2, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel } from '../../components/ui';
-import { AccountSelect } from '../../components/pickers';
+import { AccountSelect, BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { DocumentActions } from '../../components/DocumentActions';
 import { useAccountingLookups } from '../accounting/lookups';
 import type { Supplier, BillHeader, PaymentView } from './types';
@@ -11,22 +11,25 @@ import { PAYMENT_METHODS } from '../sales/Receipts';
 
 export function Payments() {
   const { api, entity, can } = useSession();
+  const { businessLines } = useAccountingLookups();
   const [adding, setAdding] = useState(false);
-  const list = useLoad(() => api.get<PaymentView[]>(`/api/v1/purchasing/payments?entityId=${entity!.id}`), [entity!.id]);
+  const [line, setLine] = useState('');
+  const list = useLoad(() => api.get<PaymentView[]>(`/api/v1/purchasing/payments?entityId=${entity!.id}${line ? `&businessLineId=${line}` : ''}`), [entity!.id, line]);
   return (
     <>
       <PageHeader title={`Supplier payments · ${entity!.name}`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         {can('purchasing.post') && !adding && <button onClick={() => setAdding(true)}>Record payment</button>}
       </PageHeader>
       {adding && <NewPayment onClose={() => setAdding(false)} onSaved={() => { setAdding(false); list.reload(); }} />}
       <ErrorText error={list.error} />
       {!list.data ? <Loading what="receipts" /> : list.data.length === 0 ? <Empty>No payments yet.</Empty> : (
         <table>
-          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Method</th><th>From</th><th>Reference</th><th className="num">Cash</th><th className="num">Tax withheld</th><th>Document</th></tr></thead>
+          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Business line</th><th>Method</th><th>From</th><th>Reference</th><th className="num">Cash</th><th className="num">Tax withheld</th><th>Document</th></tr></thead>
           <tbody>
             {list.data.map((r) => (
               <tr key={r.id}>
-                <td>{r.number}</td><td>{r.paymentDate}</td><td>{r.supplierName}</td>
+                <td>{r.number}</td><td>{r.paymentDate}</td><td>{r.supplierName}</td><td>{r.businessLineName ?? ''}</td>
                 <td>{PAYMENT_METHODS.find((m) => m[0] === r.method)?.[1] ?? r.method}</td><td>{r.bankAccountName}</td><td>{r.reference ?? ''}</td>
                 <td className="num">{r.currency} {money(r.amount)}</td>
                 <td className="num">{Number(r.withheldVat) + Number(r.withheldTax) ? money(Number(r.withheldVat) + Number(r.withheldTax)) : ''}</td>
@@ -42,14 +45,14 @@ export function Payments() {
 
 function NewPayment({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { api, entity } = useSession();
-  const { accounts } = useAccountingLookups();
+  const { accounts, businessLines } = useAccountingLookups();
   const suppliers = useLoad(() => api.get<{ supplier: Supplier; balance: number }[]>(`/api/v1/purchasing/suppliers?entityId=${entity!.id}`), [entity!.id]);
   const [supplierId, setSupplierId] = useState('');
   const open = useLoad(
     () => (supplierId ? api.get<BillHeader[]>(`/api/v1/purchasing/bills?entityId=${entity!.id}&supplierId=${supplierId}&openOnly=true`) : undefined),
     [supplierId],
   );
-  const [f, setF] = useState({ date: today(), method: 'BANK_TRANSFER', reference: '', bankAccountId: '', amount: '', withheldVat: '', withheldTax: '', exchangeRate: '' });
+  const [f, setF] = useState({ date: today(), method: 'BANK_TRANSFER', reference: '', bankAccountId: '', amount: '', withheldVat: '', withheldTax: '', exchangeRate: '', businessLineId: '' });
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -86,6 +89,7 @@ function NewPayment({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
         amount: f.amount || '0',
         withheldVat: f.withheldVat || '0',
         withheldTax: f.withheldTax || '0',
+        businessLineId: f.businessLineId || null,
         allocations: Object.entries(alloc).filter(([, v]) => Number(v) > 0).map(([billId, amount]) => ({ billId, amount })),
       });
       onSaved();
@@ -113,6 +117,9 @@ function NewPayment({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
             </select>
           </label>
           <label className="wide">Paid from<AccountSelect accounts={accounts.data ?? []} filter={(a) => a.isBank} value={f.bankAccountId} onChange={(v) => setF({ ...f, bankAccountId: v })} required /></label>
+          <label>Business line
+            <BusinessLineSelect lines={businessLines.data ?? []} value={f.businessLineId} onChange={(v) => setF({ ...f, businessLineId: v })} emptyLabel="As the bills" />
+          </label>
           <label>Reference<input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} placeholder="M-PESA code, cheque no." /></label>
           {currency !== entity!.baseCurrency && (
             <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={f.exchangeRate} onChange={(e) => setF({ ...f, exchangeRate: e.target.value })} required /></label>

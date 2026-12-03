@@ -9,17 +9,22 @@ import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from './DocumentForm';
 import { DocumentActions } from '../../components/DocumentActions';
 import { EtimsStatus } from '../etims/EtimsStatus';
+import { BusinessLineFilter } from '../../components/pickers';
+import { DocumentCommissions } from '../commissions/DocumentCommissions';
 import type { Invoice, InvoiceHeader } from './types';
 
 export function Invoices() {
   const { api, entity, can } = useSession();
+  const { businessLines } = useAccountingLookups();
   const [status, setStatus] = useState('');
+  const [line, setLine] = useState('');
   const [mode, setMode] = useState<{ kind: 'new' } | { kind: 'edit'; invoice: Invoice } | { kind: 'view'; id: string } | null>(null);
-  const list = useLoad(() => api.get<InvoiceHeader[]>(`/api/v1/sales/invoices${qs({ entityId: entity!.id, status })}`), [entity!.id, status]);
+  const list = useLoad(() => api.get<InvoiceHeader[]>(`/api/v1/sales/invoices${qs({ entityId: entity!.id, status, businessLineId: line })}`), [entity!.id, status, line]);
 
   return (
     <>
       <PageHeader title={`Invoices and credit notes · ${entity!.name}`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           <option value="DRAFT">Drafts</option>
@@ -67,7 +72,8 @@ export function Invoices() {
             exchangeRate: String(mode.invoice.header.exchangeRate),
             reference: mode.invoice.header.reference ?? '',
             notes: mode.invoice.header.notes ?? '',
-            lines: fromServerLines(mode.invoice.lines),
+            businessLineId: mode.invoice.header.businessLineId ?? '',
+            lines: fromServerLines(mode.invoice.lines, mode.invoice.header.businessLineId),
           }}
           onClose={() => setMode({ kind: 'view', id: mode.invoice.header.id })}
           onSubmit={async (v, body) => {
@@ -92,13 +98,14 @@ export function Invoices() {
       <ErrorText error={list.error} />
       {!list.data ? <Loading what="invoices" /> : list.data.length === 0 ? <Empty>No invoices yet.</Empty> : (
         <table className="clickable">
-          <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Due</th><th className="num">Total</th><th className="num">Balance</th><th>Status</th></tr></thead>
+          <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Business line</th><th>Due</th><th className="num">Total</th><th className="num">Balance</th><th>Status</th></tr></thead>
           <tbody>
             {list.data.map((i) => (
               <tr key={i.id} onClick={() => setMode({ kind: 'view', id: i.id })}>
                 <td>{i.number}{i.kind === 'CREDIT_NOTE' && <span className="tag tone-info">credit note</span>}</td>
                 <td>{i.invoiceDate}</td>
                 <td>{i.customerName}</td>
+                <td>{i.businessLineName ?? ''}</td>
                 <td>{i.kind === 'INVOICE' ? i.dueDate : ''}</td>
                 <td className="num">{i.currency} {money(i.kind === 'CREDIT_NOTE' ? -i.total : i.total)}</td>
                 <td className="num">{Number(i.balanceDue) ? money(i.balanceDue) : ''}</td>
@@ -161,6 +168,7 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
             <div><span>Date</span>{h.invoiceDate}</div>
             {h.kind === 'INVOICE' && <div><span>Due</span>{h.dueDate}</div>}
             <div><span>Status</span><StatusTag status={paymentStatus(h)} /></div>
+            <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
             <div><span>Currency</span>{h.currency}{Number(h.exchangeRate) !== 1 && ` at ${Number(h.exchangeRate)}`}</div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.kind === 'INVOICE' && h.status === 'POSTED' && (
@@ -177,6 +185,9 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
           <LinesTable lines={inv.lines} currency={h.currency} subtotal={h.subtotal} taxTotal={h.taxTotal} total={h.total} businessLines={businessLines.data ?? []} />
           {h.notes && <p className="inline-note">{h.notes}</p>}
           {h.status === 'POSTED' && <EtimsStatus invoiceId={h.id} />}
+          {h.kind === 'INVOICE' && h.status !== 'CANCELLED' && (
+            <DocumentCommissions entityId={h.legalEntityId} customerId={h.customerId} invoiceId={h.id} posted={h.status === 'POSTED'} />
+          )}
           <div className="form-actions">
             {h.status === 'DRAFT' && can('sales.manage') && (
               <>
