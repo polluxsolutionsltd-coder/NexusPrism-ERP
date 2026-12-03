@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { qs } from '../../api';
 import { useLoad } from '../../hooks';
-import { money, round2, today } from '../../format';
+import { money, round2, today, num } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel } from '../../components/ui';
 import { AccountSelect, BusinessLineSelect } from '../../components/pickers';
 import { useAccountingLookups } from './lookups';
@@ -133,8 +133,8 @@ function NewJournal({ onClose, onPosted }: { onClose: () => void; onPosted: (id:
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const debits = round2(lines.reduce((s, l) => s + (Number(l.debit) || 0), 0));
-  const credits = round2(lines.reduce((s, l) => s + (Number(l.credit) || 0), 0));
+  const debits = round2(lines.reduce((s, l) => s + (num(l.debit) || 0), 0));
+  const credits = round2(lines.reduce((s, l) => s + (num(l.credit) || 0), 0));
   const update = (i: number, patch: Partial<LineInput>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   async function submit(e: FormEvent) {

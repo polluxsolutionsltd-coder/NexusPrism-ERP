@@ -204,4 +204,29 @@ class TendersAndProjectsTest extends ApiTestSupport {
         send(viewer, "POST", "/api/v1/projects", Map.of("entityId", main, "name", "X", "origin", "INTERNAL"), 403);
         send(viewer, "POST", "/api/v1/tenders", Map.of("entityId", main, "title", "X", "buyerName", "Y"), 403);
     }
+
+    @Test
+    void amountsMayBeTypedWithThousandsSeparators() throws Exception {
+        Tenant tenant = provisionTenant("amounts");
+        String token = loginAdmin(tenant);
+        UUID main = entityId(token, "MAIN");
+        UUID telio = customer(token, "TELIO");
+
+        JsonNode p = postJson(token, "/api/v1/projects", Map.of(
+                "entityId", main, "name", "OCS Nairobi Remand pilot", "origin", "CUSTOMER", "customerId", telio,
+                "startDate", "2026-11-26", "targetDate", "2027-03-31", "supportUntil", "2031-03-31",
+                "contractValue", "13,136,040.65", "budget", "7,879,881"));
+        assertThat(p.at("/project/contractValue").decimalValue()).isEqualByComparingTo("13136040.65");
+        assertThat(p.at("/project/budget").decimalValue()).isEqualByComparingTo("7879881");
+
+        // A value that is not a number says which field is wrong.
+        JsonNode problem = send(token, "POST", "/api/v1/projects", Map.of(
+                "entityId", main, "name", "X", "origin", "INTERNAL", "budget", "about 5m"), 400);
+        assertThat(problem.get("detail").asString()).contains("budget");
+
+        // The same applies to document lines.
+        JsonNode invoice = postJson(token, "/api/v1/sales/invoices", Map.of(
+                "entityId", main, "customerId", telio, "lines", List.of(line("Cabling", "1", "1,250,000"))));
+        assertThat(invoice.at("/header/subtotal").decimalValue()).isEqualByComparingTo("1250000");
+    }
 }

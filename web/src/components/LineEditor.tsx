@@ -1,4 +1,4 @@
-import { money, round2 } from '../format';
+import { money, round2, num } from '../format';
 import type { Account, BusinessLine } from '../pages/accounting/types';
 import { AccountSelect, BusinessLineSelect } from './pickers';
 
@@ -35,8 +35,8 @@ export const blankLine = (): LineDraft => ({
 
 /** Mirrors the server: net and VAT rounded per line. The server's figures are authoritative. */
 export function lineAmounts(l: LineDraft) {
-  const gross = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
-  const net = round2(gross - (gross * (Number(l.discountPercent) || 0)) / 100);
+  const gross = (num(l.quantity) || 0) * (num(l.unitPrice) || 0);
+  const net = round2(gross - (gross * (num(l.discountPercent) || 0)) / 100);
   const rate = TAX_CODES.find((t) => t[0] === l.taxCode)?.[2] ?? 0;
   return { net, tax: round2(net * rate) };
 }
