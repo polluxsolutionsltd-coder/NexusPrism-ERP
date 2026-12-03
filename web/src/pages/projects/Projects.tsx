@@ -17,7 +17,8 @@ import { Requisitions } from './Requisitions';
 import { Timesheets } from './Timesheets';
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { DocumentActions } from '../../components/DocumentActions';
-import { Attachments } from '../../components/Attachments';
+import { Attachments, PendingFiles, pendingTooBig, uploadPending, type PendingFile } from '../../components/Attachments';
+import { NewCustomerPanel } from '../../components/NewCustomer';
 import { useAccountingLookups } from '../accounting/lookups';
 import { CustomerSelect, History, StageSteps, nulls, useCustomers } from './shared';
 import { NoteBox } from './Tenders';
@@ -164,6 +165,13 @@ function ProjectView({ id }: { id: string }) {
         <Attachments recordType="PROJECT" recordId={id} manage={manage} stages={PROJECT_STAGES} path={path} currentStage={p.stage}
           intro="Files prepared elsewhere, such as the architecture design under Design or the proposal under Scoping and proposal." />
       )}
+      {tab === 'files' && p.tenderId && (
+        <>
+          <h3>From tender {p.tenderNumber}</h3>
+          <Attachments recordType="TENDER" recordId={p.tenderId} manage={false}
+            intro={`The award letter, contract, guarantees and bid documents kept on tender ${p.tenderNumber}. Add or change them on the tender.`} />
+        </>
+      )}
       {tab === 'boq' && <Boq projectId={id} editable={manage} />}
       {tab === 'requisitions' && <Requisitions projectId={id} />}
       {tab === 'timesheets' && <Timesheets projectId={id} />}
@@ -249,7 +257,9 @@ function ProjectView({ id }: { id: string }) {
 }
 
 function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose: () => void; onSaved: (p: ProjectDetail) => void }) {
-  const { api, entity } = useSession();
+  const { api, entity, can } = useSession();
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const { businessLines } = useAccountingLookups();
   const customers = useCustomers();
   const [f, setF] = useState({
@@ -283,6 +293,10 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
       const saved = project
         ? await api.put<ProjectDetail>(`/api/v1/projects/${project.id}`, body)
         : await api.post<ProjectDetail>('/api/v1/projects', body);
+      if (!project && files.length) {
+        const problem = await uploadPending(api, 'PROJECT', saved.project.id, files, saved.project.stage);
+        if (problem) alert(problem);
+      }
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -312,7 +326,8 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
           )}
           <label className="wide">Customer
             <CustomerSelect customers={customers.data ?? []} value={f.customerId} onChange={(id) => set({ customerId: id })}
-              emptyLabel={internal ? 'None (company idea)' : 'Choose…'} required={!internal} />
+              emptyLabel={internal ? 'None (company idea)' : 'Choose…'} required={!internal}
+              onAddNew={can('sales.manage') ? () => setAddingCustomer(true) : undefined} />
           </label>
           <label>Business line
             <BusinessLineSelect lines={businessLines.data ?? []} value={f.businessLineId} onChange={(id) => set({ businessLineId: id })} emptyLabel="Choose…" />
@@ -326,9 +341,17 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
           <label>Cost budget ({entity!.baseCurrency})<AmountInput value={f.budget} onChange={(e) => set({ budget: e.target.value })} /></label>
           <label className="full">Description<textarea rows={2} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
           {!project && <label className="full">Note<input value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
+          {!project && (
+            <PendingFiles files={files} onChange={setFiles} defaultKind={internal ? 'PROPOSAL' : 'CONTRACT'} label="Documents (optional)"
+              hint="Proposal, scoping document, award letter, contract, LPO or performance guarantee. They go under the starting stage; you can move them later." />
+          )}
         </div>
+        {addingCustomer && (
+          <NewCustomerPanel onClose={() => setAddingCustomer(false)}
+            onCreated={(c) => { setAddingCustomer(false); customers.reload(); set({ customerId: c.id }); }} />
+        )}
         <ErrorText error={error} />
-        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save project'}</button></div>
+        <div className="form-actions"><button type="submit" disabled={busy || addingCustomer || pendingTooBig(files)}>{busy ? 'Saving…' : 'Save project'}</button></div>
       </form>
     </Panel>
   );

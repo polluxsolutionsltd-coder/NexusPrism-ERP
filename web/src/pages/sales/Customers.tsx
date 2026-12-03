@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { money } from '../../format';
-import { Attachments } from '../../components/Attachments';
+import { Attachments, PendingFiles, pendingTooBig, uploadPending, type PendingFile } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import type { Customer } from './types';
 
@@ -14,10 +14,12 @@ export function Customers() {
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
   const [form, setForm] = useState(blank);
   const [error, setError] = useState<string | null>(null);
+  const [files, setFiles] = useState<PendingFile[]>([]);
 
   function open(c: Customer | 'new') {
     setEditing(c);
     setError(null);
+    setFiles([]);
     setForm(c === 'new' ? blank : {
       code: c.code, name: c.name, kraPin: c.kraPin ?? '', email: c.email ?? '', phone: c.phone ?? '', address: c.address ?? '',
       currency: c.currency, paymentTermsDays: String(c.paymentTermsDays), isActive: c.isActive,
@@ -29,8 +31,11 @@ export function Customers() {
     setError(null);
     const body = { ...form, paymentTermsDays: Number(form.paymentTermsDays), email: form.email || null };
     try {
-      if (editing === 'new') await api.post('/api/v1/sales/customers', body);
-      else await api.put(`/api/v1/sales/customers/${(editing as Customer).id}`, body);
+      if (editing === 'new') {
+        const created = await api.post<Customer>('/api/v1/sales/customers', body);
+        const problem = files.length ? await uploadPending(api, 'CUSTOMER', created.id, files) : null;
+        if (problem) alert(problem);
+      } else await api.put(`/api/v1/sales/customers/${(editing as Customer).id}`, body);
       setEditing(null);
       list.reload();
     } catch (err) {
@@ -60,14 +65,18 @@ export function Customers() {
             {editing !== 'new' && (
               <label className="check"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />Active</label>
             )}
+            {editing === 'new' && (
+              <PendingFiles files={files} onChange={setFiles} defaultKind="KYC_INCORPORATION" label="KYC documents"
+                hint="Certificate of incorporation, CR12, KRA PIN and tax compliance certificates, director IDs, bank letter." />
+            )}
             <ErrorText error={error} />
-            <div className="form-actions"><button type="submit">Save customer</button></div>
+            <div className="form-actions"><button type="submit" disabled={pendingTooBig(files)}>Save customer</button></div>
           </form>
           {editing !== 'new' && (
             <>
               <h4>Files</h4>
               <Attachments recordType="CUSTOMER" recordId={(editing as Customer).id} manage
-                intro="Contracts, framework agreements, registration documents and other files." />
+                intro="KYC documents, contracts, framework agreements and other files." />
             </>
           )}
         </Panel>

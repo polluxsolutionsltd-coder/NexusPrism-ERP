@@ -58,8 +58,16 @@ public class AttachmentController {
     /** Largest file accepted. */
     public static final int MAX_BYTES = 25 * 1024 * 1024;
 
-    public static final List<String> CATEGORIES = List.of("DESIGN", "PROPOSAL", "SCOPING", "SPECIFICATION",
-            "DRAWING", "CONTRACT", "REPORT", "CERTIFICATE", "PHOTO", "CORRESPONDENCE", "OTHER");
+    public static final List<String> CATEGORIES = List.of(
+            // Project work
+            "DESIGN", "PROPOSAL", "SCOPING", "SPECIFICATION", "DRAWING", "REPORT", "CERTIFICATE", "PHOTO",
+            // Award, contract and guarantees
+            "AWARD_LETTER", "AWARD_ACCEPTANCE", "CONTRACT", "CUSTOMER_LPO", "PERFORMANCE_GUARANTEE", "BID_SECURITY",
+            "ADVANCE_PAYMENT_GUARANTEE", "INSURANCE", "COMPLETION_CERTIFICATE",
+            // Know your customer (KYC)
+            "KYC_INCORPORATION", "KYC_CR12", "KYC_KRA_PIN", "KYC_TAX_COMPLIANCE", "KYC_DIRECTOR_ID", "KYC_BANK",
+            "KYC_OTHER",
+            "CORRESPONDENCE", "OTHER");
 
     /** Types a browser may show in a tab; anything else is only ever downloaded. */
     private static final Set<String> VIEWABLE = Set.of("application/pdf", "image/png", "image/jpeg", "image/gif",

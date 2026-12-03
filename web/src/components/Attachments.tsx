@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useSession } from '../session';
 import { useLoad } from '../hooks';
-import { qs } from '../api';
+import { qs, type Client } from '../api';
 import { Empty, ErrorText, Loading, Panel } from './ui';
 
 export interface Attachment {
@@ -19,29 +19,70 @@ export interface Attachment {
   createdAt: string;
 }
 
-export const FILE_KINDS: [string, string][] = [
-  ['DESIGN', 'Design / architecture'],
-  ['PROPOSAL', 'Proposal'],
-  ['SCOPING', 'Scoping document'],
-  ['SPECIFICATION', 'Specification / tender document'],
-  ['DRAWING', 'Drawing / diagram'],
-  ['CONTRACT', 'Contract / agreement'],
-  ['REPORT', 'Report'],
-  ['CERTIFICATE', 'Certificate'],
-  ['PHOTO', 'Photo'],
-  ['CORRESPONDENCE', 'Letter / email'],
-  ['OTHER', 'Other'],
+/** Kinds of file, grouped as they appear in the pickers. */
+export const FILE_KIND_GROUPS: [string, [string, string][]][] = [
+  ['Project work', [
+    ['DESIGN', 'Design / architecture'],
+    ['PROPOSAL', 'Proposal'],
+    ['SCOPING', 'Scoping document'],
+    ['SPECIFICATION', 'Specification / tender document'],
+    ['DRAWING', 'Drawing / diagram'],
+    ['REPORT', 'Report'],
+    ['CERTIFICATE', 'Certificate'],
+    ['PHOTO', 'Photo'],
+  ]],
+  ['Award, contract and guarantees', [
+    ['AWARD_LETTER', 'Award letter / notification of award'],
+    ['AWARD_ACCEPTANCE', 'Acceptance of award letter'],
+    ['CONTRACT', 'Contract / agreement'],
+    ['CUSTOMER_LPO', 'Customer LPO / purchase order'],
+    ['PERFORMANCE_GUARANTEE', 'Performance guarantee / bond'],
+    ['BID_SECURITY', 'Bid security / bid bond'],
+    ['ADVANCE_PAYMENT_GUARANTEE', 'Advance payment guarantee'],
+    ['INSURANCE', 'Insurance cover'],
+    ['COMPLETION_CERTIFICATE', 'Completion / acceptance certificate'],
+  ]],
+  ['KYC (know your customer)', [
+    ['KYC_INCORPORATION', 'Certificate of incorporation / registration'],
+    ['KYC_CR12', 'CR12 / list of directors'],
+    ['KYC_KRA_PIN', 'KRA PIN certificate'],
+    ['KYC_TAX_COMPLIANCE', 'Tax compliance certificate'],
+    ['KYC_DIRECTOR_ID', 'Director ID / passport'],
+    ['KYC_BANK', 'Bank details / letter'],
+    ['KYC_OTHER', 'Other KYC document'],
+  ]],
+  ['Other', [
+    ['CORRESPONDENCE', 'Letter / email'],
+    ['OTHER', 'Other'],
+  ]],
 ];
+
+export const FILE_KINDS: [string, string][] = FILE_KIND_GROUPS.flatMap(([, kinds]) => kinds);
+
+/** The kind-of-file choices, grouped. */
+export function KindOptions() {
+  return (
+    <>
+      {FILE_KIND_GROUPS.map(([group, kinds]) => (
+        <optgroup key={group} label={group}>
+          {kinds.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 /** A sensible kind of file for each stage, so most uploads need no choosing. */
 const KIND_FOR_STAGE: Record<string, string> = {
   PROPOSAL: 'PROPOSAL',
   DESIGN: 'DESIGN',
   TESTING: 'REPORT',
-  HANDOVER: 'CERTIFICATE',
+  HANDOVER: 'COMPLETION_CERTIFICATE',
   DOCUMENTS: 'SPECIFICATION',
   PREPARATION: 'PROPOSAL',
+  SUBMITTED: 'BID_SECURITY',
   CLARIFICATION: 'CORRESPONDENCE',
+  AWARD: 'AWARD_LETTER',
 };
 
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -269,7 +310,7 @@ function UploadForm({ recordType, recordId, stages, stage: initialStage, onClose
         )}
         <label>Kind of file
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            {FILE_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <KindOptions />
           </select>
         </label>
         {stages && (
@@ -320,7 +361,7 @@ function EditForm({ file, stages, onClose, onDone }: {
         <label className="wide">Title<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required /></label>
         <label>Kind of file
           <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-            {FILE_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <KindOptions />
           </select>
         </label>
         {stages && (
@@ -337,4 +378,78 @@ function EditForm({ file, stages, onClose, onDone }: {
       </form>
     </Panel>
   );
+}
+
+/** A file chosen on a form for a record that is not saved yet; it is uploaded once the record exists. */
+export interface PendingFile {
+  file: File;
+  category: string;
+}
+
+/**
+ * Lets a form collect files, each with its kind, before the record is saved. Call
+ * {@link uploadPending} with the new record's id after saving.
+ */
+export function PendingFiles({ files, onChange, defaultKind, label = 'Documents' , hint }: {
+  files: PendingFile[];
+  onChange: (files: PendingFile[]) => void;
+  defaultKind: string;
+  label?: string;
+  hint?: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="pending-files full">
+      <div className="file-stage-head">
+        <strong>{label}</strong>
+        <button type="button" className="secondary" onClick={() => input.current?.click()}>Attach files</button>
+      </div>
+      {hint && <p className="inline-note">{hint} Up to 25 MB each.</p>}
+      <input ref={input} type="file" multiple hidden onChange={(e) => {
+        const added = Array.from(e.target.files ?? []).map((file) => ({ file, category: defaultKind }));
+        onChange([...files, ...added]);
+        e.target.value = '';
+      }} />
+      {files.length > 0 && (
+        <table>
+          <tbody>
+            {files.map((p, i) => (
+              <tr key={`${p.file.name}-${i}`}>
+                <td>{p.file.name}<div className={p.file.size > MAX_BYTES ? 'error' : 'muted'}>{fileSize(p.file.size)}{p.file.size > MAX_BYTES ? ' · over 25 MB, remove it or compress it first' : ''}</div></td>
+                <td>
+                  <select aria-label="Kind of file" value={p.category} onChange={(e) => onChange(files.map((x, j) => (j === i ? { ...x, category: e.target.value } : x)))}>
+                    <KindOptions />
+                  </select>
+                </td>
+                <td><button type="button" className="link" onClick={() => onChange(files.filter((_, j) => j !== i))}>Remove</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+/** True when any chosen file is too large to upload. */
+export function pendingTooBig(files: PendingFile[]) {
+  return files.some((p) => p.file.size > MAX_BYTES);
+}
+
+/**
+ * Uploads files chosen on a form to the record just saved. Returns a message naming any
+ * that failed, or null when all were saved.
+ */
+export async function uploadPending(api: Client, recordType: string, recordId: string, files: PendingFile[], stage?: string | null): Promise<string | null> {
+  const failed: string[] = [];
+  for (const p of files) {
+    try {
+      await api.postFile(`/api/v1/attachments${qs({
+        recordType, recordId, fileName: p.file.name, contentType: p.file.type, category: p.category, stage: stage ?? '',
+      })}`, p.file);
+    } catch (err) {
+      failed.push(`${p.file.name} (${(err as Error).message})`);
+    }
+  }
+  return failed.length ? `Saved, but these files could not be attached: ${failed.join('; ')}. Add them from the Files section.` : null;
 }
