@@ -16,6 +16,7 @@ import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
+import ke.nexusprism.erp.projects.ProjectLinks;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import ke.nexusprism.erp.tenancy.TenantContext;
 import ke.nexusprism.erp.web.ApiException;
@@ -62,9 +63,10 @@ public class QuotationController {
                    q.tax_total, q.total, q.business_line_id, b.name AS business_line_name,
                    (SELECT i.id FROM sales_invoices i WHERE i.quotation_id = q.id AND i.status <> 'CANCELLED'
                     ORDER BY i.created_at DESC LIMIT 1) AS invoice_id,
-                   q.created_at
+                   q.created_at, q.project_id, pj.number AS project_number, pj.name AS project_name
             FROM quotations q JOIN customers c ON c.id = q.customer_id
             LEFT JOIN business_lines b ON b.id = q.business_line_id
+            LEFT JOIN projects pj ON pj.id = q.project_id
             """;
 
     @GetMapping
@@ -143,6 +145,7 @@ public class QuotationController {
                 .param("businessLine", businessLine)
                 .update();
         insertLines(id, totals);
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.QUOTATION, id, request.projectId());
         audit.record(AuthenticatedUser.userId(), "QUOTATION_CREATED", "quotation", id,
                 Map.of("number", number, "total", totals.total().toPlainString()));
         return get(id);
@@ -185,6 +188,7 @@ public class QuotationController {
                 .update();
         jdbc.sql("DELETE FROM quotation_lines WHERE quotation_id = :id").param("id", id).update();
         insertLines(id, totals);
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.QUOTATION, id, request.projectId());
         return get(id);
     }
 
@@ -264,7 +268,7 @@ public class QuotationController {
 
     public record QuotationRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate quoteDate,
             LocalDate validUntil, String currency, BigDecimal exchangeRate, String reference, String notes,
-            UUID businessLineId, @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId) {
     }
 
     public record StatusChange(@NotNull @Pattern(regexp = "DRAFT|SENT|ACCEPTED|DECLINED") String status) {
@@ -273,7 +277,8 @@ public class QuotationController {
     public record Header(UUID id, UUID legalEntityId, String number, UUID customerId, String customerName,
             LocalDate quoteDate, LocalDate validUntil, String currency, BigDecimal exchangeRate, String status,
             String reference, String notes, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
-            UUID businessLineId, String businessLineName, UUID invoiceId, OffsetDateTime createdAt) {
+            UUID businessLineId, String businessLineName, UUID invoiceId, OffsetDateTime createdAt,
+            UUID projectId, String projectNumber, String projectName) {
     }
 
     public record Line(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,

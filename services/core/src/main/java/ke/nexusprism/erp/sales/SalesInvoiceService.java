@@ -281,7 +281,8 @@ public class SalesInvoiceService {
             String status, UUID quotationId, UUID originalInvoiceId, String reference, String notes,
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid,
             BigDecimal amountCredited, BigDecimal balanceDue, UUID receivableAccountId, UUID journalEntryId,
-            OffsetDateTime postedAt, OffsetDateTime createdAt, UUID businessLineId, String businessLineName) {
+            OffsetDateTime postedAt, OffsetDateTime createdAt, UUID businessLineId, String businessLineName,
+            UUID projectId, String projectNumber, String projectName) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
@@ -299,9 +300,11 @@ public class SalesInvoiceService {
                    CASE WHEN i.kind = 'INVOICE' AND i.status = 'POSTED'
                         THEN i.total - i.amount_paid - i.amount_credited ELSE 0 END AS balance_due,
                    i.receivable_account_id, i.journal_entry_id, i.posted_at, i.created_at,
-                   i.business_line_id, bl.name AS business_line_name
+                   i.business_line_id, bl.name AS business_line_name,
+                   i.project_id, pj.number AS project_number, pj.name AS project_name
             FROM sales_invoices i JOIN customers c ON c.id = i.customer_id
             LEFT JOIN business_lines bl ON bl.id = i.business_line_id
+            LEFT JOIN projects pj ON pj.id = i.project_id
             """;
 
     public Header header(UUID id, boolean forUpdate) {

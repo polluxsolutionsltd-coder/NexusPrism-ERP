@@ -17,6 +17,7 @@ import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
+import ke.nexusprism.erp.projects.ProjectLinks;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import ke.nexusprism.erp.tenancy.TenantContext;
 import ke.nexusprism.erp.web.ApiException;
@@ -66,8 +67,10 @@ public class PurchaseOrderController {
                    po.tax_total, po.total, po.business_line_id, bl.name AS business_line_name,
                    (SELECT coalesce(sum(b.total), 0) FROM supplier_bills b
                     WHERE b.purchase_order_id = po.id AND b.status = 'POSTED') AS billed,
-                   u.full_name AS approved_by_name, po.approved_at, po.created_at
+                   u.full_name AS approved_by_name, po.approved_at, po.created_at,
+                   po.project_id, pj.number AS project_number, pj.name AS project_name
             FROM purchase_orders po
+            LEFT JOIN projects pj ON pj.id = po.project_id
             JOIN suppliers s ON s.id = po.supplier_id
             LEFT JOIN users u ON u.id = po.approved_by
             LEFT JOIN business_lines bl ON bl.id = po.business_line_id
@@ -153,6 +156,7 @@ public class PurchaseOrderController {
                 .param("businessLine", businessLine)
                 .update();
         insertLines(id, entity.id(), totals);
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.PURCHASE_ORDER, id, request.projectId());
         audit.record(AuthenticatedUser.userId(), "PO_CREATED", "purchase_order", id,
                 Map.of("number", number, "total", totals.total().toPlainString()));
         return get(id);
@@ -191,6 +195,7 @@ public class PurchaseOrderController {
                 .update();
         jdbc.sql("DELETE FROM purchase_order_lines WHERE purchase_order_id = :id").param("id", id).update();
         insertLines(id, entity.id(), totals);
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.PURCHASE_ORDER, id, request.projectId());
         return get(id);
     }
 
@@ -295,7 +300,7 @@ public class PurchaseOrderController {
 
     public record OrderRequest(@NotNull UUID entityId, @NotNull UUID supplierId, LocalDate orderDate,
             LocalDate expectedDate, String currency, BigDecimal exchangeRate, String reference, String notes,
-            UUID businessLineId, @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId) {
     }
 
     public record StatusChange(@NotBlank String status) {
@@ -308,7 +313,8 @@ public class PurchaseOrderController {
             LocalDate orderDate, LocalDate expectedDate, String currency, BigDecimal exchangeRate, String status,
             String reference, String notes, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
             BigDecimal billed, String approvedByName, OffsetDateTime approvedAt, OffsetDateTime createdAt,
-            UUID businessLineId, String businessLineName) {
+            UUID businessLineId, String businessLineName, UUID projectId, String projectNumber,
+            String projectName) {
     }
 
     public record PurchaseOrder(Header header, List<SupplierBillService.LineView> lines) {

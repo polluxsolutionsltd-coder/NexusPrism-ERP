@@ -219,7 +219,8 @@ public class SupplierBillService {
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid, BigDecimal balanceDue,
             UUID payableAccountId, UUID journalEntryId, OffsetDateTime postedAt, OffsetDateTime createdAt,
             UUID sourceEntityId, UUID sourceInvoiceId, String sourceInvoiceNumber, BigDecimal amountCredited,
-            UUID businessLineId, String businessLineName) {
+            UUID businessLineId, String businessLineName, UUID projectId, String projectNumber,
+            String projectName) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
@@ -237,8 +238,10 @@ public class SupplierBillService {
                    CASE WHEN b.status = 'POSTED' THEN b.total - b.amount_paid - b.amount_credited ELSE 0 END AS balance_due,
                    b.payable_account_id, b.journal_entry_id, b.posted_at, b.created_at,
                    b.source_entity_id, b.source_invoice_id, si.number AS source_invoice_number, b.amount_credited,
-                   b.business_line_id, bl.name AS business_line_name
+                   b.business_line_id, bl.name AS business_line_name,
+                   b.project_id, pj.number AS project_number, pj.name AS project_name
             FROM supplier_bills b
+            LEFT JOIN projects pj ON pj.id = b.project_id
             JOIN suppliers s ON s.id = b.supplier_id
             LEFT JOIN purchase_orders po ON po.id = b.purchase_order_id
             LEFT JOIN sales_invoices si ON si.id = b.source_invoice_id

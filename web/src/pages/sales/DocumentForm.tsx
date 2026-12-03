@@ -17,9 +17,19 @@ export interface DocumentFormValues {
   notes: string;
   /** The business line the document belongs to; lines without their own take it. */
   businessLineId: string;
+  /** The project the document belongs to, if any. */
+  projectId: string;
   /** A document-specific field, such as the supplier's invoice number on a bill. */
   extra: string;
   lines: LineDraft[];
+}
+
+interface ProjectOption {
+  id: string;
+  number: string;
+  name: string;
+  status: string;
+  businessLineId: string | null;
 }
 
 interface Party {
@@ -63,11 +73,15 @@ export function DocumentForm({
   onClose: () => void;
   extraFields?: (values: DocumentFormValues, set: (v: Partial<DocumentFormValues>) => void) => ReactNode;
 }) {
-  const { api, entity } = useSession();
+  const { api, entity, can } = useSession();
   const { accounts, businessLines } = useAccountingLookups();
   const parties = useLoad(
     () => api.get<Record<string, unknown>[]>(partyPath).then((rows) => rows.map((r) => ((r.customer ?? r.supplier ?? r) as unknown) as Party)),
     [partyPath],
+  );
+  const projects = useLoad(
+    () => (can('projects.read') ? api.get<ProjectOption[]>(`/api/v1/projects?entityId=${entity!.id}`) : undefined),
+    [entity!.id],
   );
   const [v, setV] = useState<DocumentFormValues>({
     partyId: '',
@@ -78,6 +92,7 @@ export function DocumentForm({
     reference: '',
     notes: '',
     businessLineId: '',
+    projectId: '',
     extra: '',
     lines: [blankLine()],
     ...initial,
@@ -96,6 +111,12 @@ export function DocumentForm({
     });
   }
 
+  /** Choosing a project fills in its business line when the document has none yet. */
+  function chooseProject(id: string) {
+    const p = projects.data?.find((x) => x.id === id);
+    set({ projectId: id, businessLineId: v.businessLineId || p?.businessLineId || '' });
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -107,6 +128,7 @@ export function DocumentForm({
         reference: v.reference || null,
         notes: v.notes || null,
         businessLineId: v.businessLineId || null,
+        projectId: v.projectId || null,
         lines: toRequestLines(v.lines),
       });
     } catch (err) {
@@ -139,7 +161,20 @@ export function DocumentForm({
             Business line
             <BusinessLineSelect lines={businessLines.data ?? []} value={v.businessLineId} onChange={(id) => set({ businessLineId: id })} emptyLabel="Choose…" required />
           </label>
-          <label className="wide">Reference<input value={v.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="Customer PO, tender or project" /></label>
+          {(can('projects.read') || v.projectId) && (
+            <label>
+              Project
+              <select value={v.projectId} onChange={(e) => chooseProject(e.target.value)}>
+                <option value="">No project</option>
+                {(projects.data ?? [])
+                  .filter((p) => p.status === 'ACTIVE' || p.status === 'ON_HOLD' || p.id === v.projectId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>{p.number} · {p.name}</option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label className="wide">Reference<input value={v.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="Customer PO or tender number" /></label>
           {extraFields?.(v, set)}
         </div>
         <LineEditor

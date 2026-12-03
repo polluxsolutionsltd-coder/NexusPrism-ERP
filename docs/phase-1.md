@@ -278,3 +278,72 @@ Commission is internal: it shows on the invoice and quotation screens for people
 `commissions.read`, and never on the customer's PDF. Admins get `commissions.read` and
 `commissions.manage`; read-only users get neither. Users must sign in again to pick up the
 new permissions.
+
+## Tenders and projects
+
+**Tenders & Projects** follows work from the first sight of an opportunity to support after
+handover. Permissions: `projects.read` (admins and read-only users) and `projects.manage`
+(admins). Users must sign in again to pick up the new permissions.
+
+### Tenders (`TND-`)
+
+A tender records the buyer (a customer, or just the procuring entity's name until it is
+one), the buyer's tender number, closing and site-visit dates, estimated value, our bid,
+bid security and its expiry, the business line and, optionally, the quotation that prices
+the bid. It moves through these stages, forwards or back, each move kept in its history
+with an optional note:
+
+Opportunity identified → Bid / no-bid decision → Tender documents obtained → Site visit and
+clarifications → Bid preparation → Bid submitted → Tender opening → Evaluation → Award /
+negotiation.
+
+The result is one of:
+
+| Result | What is kept |
+|---|---|
+| `WON` | Creates the project (origin `TENDER`, stage Design) with the contract value, and moves the tender's quotation onto it as accepted. Needs the buyer as a customer. |
+| `LOST` | The stage reached, a reason (price, technical non-compliance, mandatory documents, experience, late submission, bid security, capacity, other), notes on what led to it, the winning bidder and price |
+| `NOT_BID` | We decided not to bid, or withdrew: stage reached, reason and notes |
+| `CANCELLED` | The buyer cancelled: stage reached, reason and notes |
+
+A lost, not-bid or cancelled tender can be reopened (e.g. re-advertised); a won one cannot.
+The tender list shows the win rate of decided tenders, and how many were lost at each stage
+and for each reason.
+
+### Projects (`PRJ-`)
+
+| Origin | Starts at | Usual path |
+|---|---|---|
+| `INTERNAL` company idea | Idea | Idea → Proof of concept → Prototype (bespoke hardware) → Pilot / field trial → Implementation → Handover → Support |
+| `CUSTOMER` brought in by a customer | Scoping and proposal | Proposal → Design → Procurement → Implementation → Testing and commissioning → Handover → Support |
+| `TENDER` won tender | Design | Design → Procurement → Implementation → Testing and commissioning → Handover → Support |
+
+Any stage can be chosen; the path is what the screen shows. A project is `ACTIVE`,
+`ON_HOLD`, `COMPLETED` or `STOPPED`. Stopping keeps the stage reached and needs a reason
+(not feasible, funding, customer declined or not secured, lost to a competitor, price,
+changed priorities, other) with notes. A project also records its manager, dates, the
+date support ends, the contract value and a cost budget.
+
+**Documents.** Quotations, invoices, purchase orders and bills have a *Project* field.
+An invoice made from a quotation, a credit note of an invoice and a bill made from a
+purchase order take its project automatically. Existing documents, posted ones included,
+can be added to a project from the project page or taken off it; the posting is not
+changed. A stopped project takes no new documents. The *Reference* field stays free text
+for the customer's PO or the buyer's tender number.
+
+**Money** on the project page, in base currency before VAT: quoted (sent, accepted and
+invoiced quotations), invoiced (posted invoices less credit notes), costs (posted bills),
+on order (approved purchase orders not yet billed), commission earned on the project's
+invoices (only for users with `commissions.read`), margin, and budget left after costs and
+what is on order.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET / POST | `/tenders?entityId=&status=&businessLineId=` | `projects.read` / `projects.manage` |
+| GET | `/tenders/summary?entityId=&from=&to=` | `projects.read` |
+| GET / PUT | `/tenders/{id}` | `projects.read` / `projects.manage` |
+| POST | `/tenders/{id}/stage`, `/result`, `/reopen`, `/notes` | `projects.manage` |
+| GET / POST | `/projects?entityId=&status=&origin=&customerId=&businessLineId=` | `projects.read` / `projects.manage` |
+| GET / PUT | `/projects/{id}` | `projects.read` / `projects.manage` |
+| POST | `/projects/{id}/stage`, `/status`, `/notes`, `/documents` | `projects.manage` |
+| DELETE | `/projects/{id}/documents/{type}/{documentId}` | `projects.manage` |

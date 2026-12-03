@@ -46,6 +46,11 @@ public final class Permissions {
     /** Maintain agents and agreements, and put commission due on a bill. */
     public static final String COMMISSIONS_MANAGE = "commissions.manage";
 
+    /** View tenders and projects, their history and the documents linked to them. */
+    public static final String PROJECTS_READ = "projects.read";
+    /** Record tenders and projects, move them through their stages and link documents. */
+    public static final String PROJECTS_MANAGE = "projects.manage";
+
     /** Configure the KRA eTIMS connection. */
     public static final String ETIMS_MANAGE = "etims.manage";
 
@@ -55,10 +60,12 @@ public final class Permissions {
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
+            PROJECTS_READ, PROJECTS_MANAGE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
-            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ);
+            USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ,
+            PROJECTS_READ);
 
     private Permissions() {
     }
