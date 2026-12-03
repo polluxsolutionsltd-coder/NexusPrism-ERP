@@ -47,13 +47,14 @@ public class TimesheetController {
     }
 
     public record Entry(UUID id, UUID staffId, String staffCode, String staffName, UUID projectId,
-            String projectNumber, String projectName, Long boqLineId, String boqDescription, LocalDate workDate,
+            String projectNumber, String projectName, Long boqLineId, String boqDescription, UUID sprintId,
+            String sprintName, LocalDate workDate,
             BigDecimal hours, String description, boolean billable, String status, BigDecimal costRate,
             BigDecimal chargeRate, BigDecimal cost, String decisionNote, String decidedByName,
-            OffsetDateTime decidedAt) {
+            OffsetDateTime decidedAt, boolean invoiced) {
     }
 
-    public record EntryInput(@NotNull UUID projectId, Long boqLineId, @NotNull LocalDate workDate,
+    public record EntryInput(@NotNull UUID projectId, Long boqLineId, UUID sprintId, @NotNull LocalDate workDate,
             @NotNull BigDecimal hours, String description, Boolean billable) {
     }
 
@@ -66,12 +67,15 @@ public class TimesheetController {
     private static final String SELECT_SQL = """
             SELECT t.id, t.staff_id, s.code AS staff_code, s.name AS staff_name, t.project_id,
                    p.number AS project_number, p.name AS project_name, t.boq_line_id, b.description AS boq_description,
-                   t.work_date, t.hours, t.description, t.billable, t.status, t.cost_rate, t.charge_rate, t.cost,
-                   t.decision_note, u.full_name AS decided_by_name, t.decided_at
+                   t.sprint_id, sp.name AS sprint_name, t.work_date, t.hours, t.description, t.billable, t.status, t.cost_rate, t.charge_rate, t.cost,
+                   t.decision_note, u.full_name AS decided_by_name, t.decided_at,
+                   EXISTS (SELECT 1 FROM project_billings pb JOIN sales_invoices si ON si.id = pb.invoice_id
+                           WHERE pb.id = t.billing_id AND si.status <> 'CANCELLED') AS invoiced
             FROM timesheet_entries t
             JOIN staff s ON s.id = t.staff_id
             JOIN projects p ON p.id = t.project_id
             LEFT JOIN project_boq_lines b ON b.id = t.boq_line_id
+            LEFT JOIN project_sprints sp ON sp.id = t.sprint_id
             LEFT JOIN users u ON u.id = t.decided_by
             """;
 
@@ -153,6 +157,13 @@ public class TimesheetController {
                     throw Delivery.unprocessable("That BOQ line is not on project " + project.number());
                 }
             }
+            if (e.sprintId() != null) {
+                boolean onProject = jdbc.sql("SELECT count(*) FROM project_sprints WHERE id = :id AND project_id = :p")
+                        .param("id", e.sprintId()).param("p", project.id()).query(Integer.class).single() > 0;
+                if (!onProject) {
+                    throw Delivery.unprocessable("That sprint is not on project " + project.number());
+                }
+            }
             BigDecimal day = perDay.computeIfAbsent(e.workDate(), d -> jdbc.sql("""
                     SELECT coalesce(sum(hours), 0) FROM timesheet_entries
                     WHERE staff_id = :staff AND work_date = :date AND status <> 'REJECTED'
@@ -165,8 +176,8 @@ public class TimesheetController {
             UUID id = UUID.randomUUID();
             jdbc.sql("""
                     INSERT INTO timesheet_entries (id, tenant_id, legal_entity_id, staff_id, project_id, boq_line_id,
-                        work_date, hours, description, billable, cost_rate, charge_rate, cost, created_by)
-                    VALUES (:id, :tenant, :entity, :staff, :project, :boq, :date, :hours, :description, :billable,
+                        sprint_id, work_date, hours, description, billable, cost_rate, charge_rate, cost, created_by)
+                    VALUES (:id, :tenant, :entity, :staff, :project, :boq, :sprint, :date, :hours, :description, :billable,
                         :costRate, :chargeRate, :cost, :user)
                     """)
                     .param("id", id)
@@ -175,6 +186,7 @@ public class TimesheetController {
                     .param("staff", staff.id())
                     .param("project", project.id())
                     .param("boq", e.boqLineId())
+                    .param("sprint", e.sprintId())
                     .param("date", e.workDate())
                     .param("hours", hours)
                     .param("description", Delivery.blankToNull(e.description()))

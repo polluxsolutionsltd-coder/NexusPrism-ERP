@@ -100,6 +100,8 @@ export interface TimeEntry {
   projectName: string;
   boqLineId: number | null;
   boqDescription: string | null;
+  sprintId: string | null;
+  sprintName: string | null;
   workDate: string;
   hours: number;
   description: string | null;
@@ -110,6 +112,7 @@ export interface TimeEntry {
   cost: number;
   decisionNote: string | null;
   decidedByName: string | null;
+  invoiced: boolean;
 }
 
 export interface Costing {
@@ -121,3 +124,33 @@ export interface Costing {
   materials: { itemId: string; itemCode: string; itemName: string; unit: string; budgetQuantity: number | null; budgetCost: number | null; issued: number; returned: number; value: number }[];
   labour: { staffId: string; staffName: string; hours: number; billableHours: number; cost: number; chargeValue: number | null }[];
 }
+
+export interface Milestone {
+  id: string; seq: number; name: string; description: string | null; dueDate: string | null; amount: number; taxCode: string;
+  status: 'PENDING' | 'READY'; acceptedOn: string | null; acceptanceNote: string | null;
+  invoiceId: string | null; invoiceNumber: string | null; invoiceStatus: string | null;
+}
+
+export interface Retainer {
+  id: string; description: string; amount: number; taxCode: string; frequency: string; startDate: string; endDate: string | null;
+  includedHours: number | null; isActive: boolean; nextPeriodStart: string | null; nextPeriodEnd: string | null; invoicedToDate: number;
+}
+
+export interface BillingSummary {
+  contractValue: number | null;
+  milestonesTotal: number;
+  billed: number;
+  milestones: Milestone[];
+  retainers: Retainer[];
+  unbilledTime: { staffId: string; staffName: string; chargeRate: number | null; hours: number; amount: number; firstDate: string; lastDate: string; entries: number }[];
+  billings: { id: string; kind: string; invoiceId: string; invoiceNumber: string; invoiceStatus: string; invoiceDate: string; label: string; periodStart: string | null; periodEnd: string | null; amount: number }[];
+  canBill: boolean;
+  cannotBillReason: string | null;
+}
+
+export interface Sprint {
+  id: string; number: number; name: string; goal: string | null; startDate: string; endDate: string; status: string;
+  plannedPoints: number | null; completedPoints: number | null; reviewNotes: string | null; hours: number; cost: number; billableHours: number;
+}
+
+export const FREQUENCIES: [string, string][] = [['MONTHLY', 'Monthly'], ['QUARTERLY', 'Quarterly'], ['ANNUALLY', 'Annually']];

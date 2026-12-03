@@ -5,7 +5,9 @@ import { useLoad, useRoute } from '../../hooks';
 import { qs } from '../../api';
 import { money, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag, Tabs } from '../../components/ui';
+import { Billing } from './Billing';
 import { Boq } from './Boq';
+import { Sprints } from './Sprints';
 import { Costing } from './Costing';
 import { Requisitions } from './Requisitions';
 import { Timesheets } from './Timesheets';
@@ -95,6 +97,8 @@ const PROJECT_TABS: [string, string][] = [
   ['boq', 'Bill of quantities'],
   ['requisitions', 'Requisitions'],
   ['timesheets', 'Timesheets'],
+  ['sprints', 'Sprints'],
+  ['billing', 'Billing'],
   ['costing', 'Job costing'],
 ];
 
@@ -149,6 +153,8 @@ function ProjectView({ id }: { id: string }) {
       {tab === 'boq' && <Boq projectId={id} editable={manage} />}
       {tab === 'requisitions' && <Requisitions projectId={id} />}
       {tab === 'timesheets' && <Timesheets projectId={id} />}
+      {tab === 'sprints' && <Sprints projectId={id} />}
+      {tab === 'billing' && <Billing projectId={id} />}
       {tab === 'costing' && <Costing projectId={id} />}
       {tab === 'overview' && (
         <>
