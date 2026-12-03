@@ -10,6 +10,7 @@ import { IntercompanyPage } from './pages/intercompany/IntercompanyPage';
 import { CommissionsPage } from './pages/commissions/CommissionsPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
+import { PeoplePage } from './pages/people/PeoplePage';
 
 const TOKEN_KEY = 'nexusprism.token';
 const ENTITY_KEY = 'nexusprism.entity';
@@ -21,6 +22,7 @@ const SECTIONS: { key: string; label: string; permission?: string; render: (sub:
   { key: 'purchasing', label: 'Purchasing', permission: 'purchasing.read', render: (sub) => <PurchasingPage sub={sub} /> },
   { key: 'projects', label: 'Tenders & Projects', permission: 'projects.read', render: (sub) => <ProjectsPage sub={sub} /> },
   { key: 'inventory', label: 'Inventory', permission: 'inventory.read', render: (sub) => <InventoryPage sub={sub} /> },
+  { key: 'people', label: 'People', render: (sub) => <PeoplePage sub={sub} /> },
   { key: 'commissions', label: 'Commissions', permission: 'commissions.read', render: (sub) => <CommissionsPage sub={sub} /> },
   { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
   { key: 'group', label: 'Group', permission: 'accounting.read', render: () => <IntercompanyPage /> },
