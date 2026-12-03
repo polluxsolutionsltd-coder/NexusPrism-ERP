@@ -1,4 +1,5 @@
-import { money, round2 } from '../format';
+import { AmountInput } from './AmountInput';
+import { money, round2, num } from '../format';
 import type { Account, BusinessLine } from '../pages/accounting/types';
 import { AccountSelect, BusinessLineSelect } from './pickers';
 
@@ -35,8 +36,8 @@ export const blankLine = (): LineDraft => ({
 
 /** Mirrors the server: net and VAT rounded per line. The server's figures are authoritative. */
 export function lineAmounts(l: LineDraft) {
-  const gross = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
-  const net = round2(gross - (gross * (Number(l.discountPercent) || 0)) / 100);
+  const gross = (num(l.quantity) || 0) * (num(l.unitPrice) || 0);
+  const net = round2(gross - (gross * (num(l.discountPercent) || 0)) / 100);
   const rate = TAX_CODES.find((t) => t[0] === l.taxCode)?.[2] ?? 0;
   return { net, tax: round2(net * rate) };
 }
@@ -132,9 +133,9 @@ export function LineEditor({
           {lines.map((l, i) => (
             <tr key={i}>
               <td><input value={l.description} onChange={(e) => update(i, { description: e.target.value })} placeholder="What is being sold or bought" /></td>
-              <td><input className="num" inputMode="decimal" value={l.quantity} onChange={(e) => update(i, { quantity: e.target.value })} /></td>
-              <td><input className="num" inputMode="decimal" value={l.unitPrice} onChange={(e) => update(i, { unitPrice: e.target.value })} /></td>
-              <td><input className="num" inputMode="decimal" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.quantity} onChange={(e) => update(i, { quantity: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.unitPrice} onChange={(e) => update(i, { unitPrice: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
               <td>
                 <select value={l.taxCode} onChange={(e) => update(i, { taxCode: e.target.value })}>
                   {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}

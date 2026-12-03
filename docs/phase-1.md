@@ -322,7 +322,9 @@ Any stage can be chosen; the path is what the screen shows. A project is `ACTIVE
 `ON_HOLD`, `COMPLETED` or `STOPPED`. Stopping keeps the stage reached and needs a reason
 (not feasible, funding, customer declined or not secured, lost to a competitor, price,
 changed priorities, other) with notes. A project also records its manager, dates, the
-date support ends, the contract value and a cost budget.
+date support ends, the amount quoted, the contract value (which may differ) and a cost
+budget. A company idea can be changed to a customer job and back; clicking a stage on the
+project or tender moves it there.
 
 **Documents.** Quotations, invoices, purchase orders and bills have a *Project* field.
 An invoice made from a quotation, a credit note of an invoice and a bill made from a

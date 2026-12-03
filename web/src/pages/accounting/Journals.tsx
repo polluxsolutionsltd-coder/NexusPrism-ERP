@@ -1,8 +1,9 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { qs } from '../../api';
 import { useLoad } from '../../hooks';
-import { money, round2, today } from '../../format';
+import { money, round2, today, num } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel } from '../../components/ui';
 import { AccountSelect, BusinessLineSelect } from '../../components/pickers';
 import { useAccountingLookups } from './lookups';
@@ -133,8 +134,8 @@ function NewJournal({ onClose, onPosted }: { onClose: () => void; onPosted: (id:
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const debits = round2(lines.reduce((s, l) => s + (Number(l.debit) || 0), 0));
-  const credits = round2(lines.reduce((s, l) => s + (Number(l.credit) || 0), 0));
+  const debits = round2(lines.reduce((s, l) => s + (num(l.debit) || 0), 0));
+  const credits = round2(lines.reduce((s, l) => s + (num(l.credit) || 0), 0));
   const update = (i: number, patch: Partial<LineInput>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   async function submit(e: FormEvent) {
@@ -181,8 +182,8 @@ function NewJournal({ onClose, onPosted }: { onClose: () => void; onPosted: (id:
                 <td><AccountSelect accounts={accounts.data ?? []} value={l.accountId} onChange={(v) => update(i, { accountId: v })} /></td>
                 <td><BusinessLineSelect lines={businessLines.data ?? []} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} /></td>
                 <td><input value={l.description} onChange={(e) => update(i, { description: e.target.value })} /></td>
-                <td><input className="num" inputMode="decimal" value={l.debit} onChange={(e) => update(i, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} /></td>
-                <td><input className="num" inputMode="decimal" value={l.credit} onChange={(e) => update(i, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} /></td>
+                <td><AmountInput className="num" value={l.debit} onChange={(e) => update(i, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} /></td>
+                <td><AmountInput className="num" value={l.credit} onChange={(e) => update(i, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} /></td>
                 <td>{lines.length > 2 && <button type="button" className="link" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button>}</td>
               </tr>
             ))}

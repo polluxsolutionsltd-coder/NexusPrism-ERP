@@ -66,7 +66,7 @@ public class ProjectController {
             SELECT p.id, p.legal_entity_id, p.number, p.name, p.description, p.origin, p.customer_id,
                    c.name AS customer_name, p.tender_id, t.number AS tender_number, p.business_line_id,
                    bl.name AS business_line_name, p.stage, p.status, p.stop_reason, p.outcome_notes, p.manager,
-                   p.start_date, p.target_date, p.closed_date, p.support_until, p.contract_value, p.budget,
+                   p.start_date, p.target_date, p.closed_date, p.support_until, p.contract_value, p.quoted_value, p.budget,
                    coalesce((SELECT sum(round(i.subtotal * i.exchange_rate, 2)
                                         * CASE WHEN i.kind = 'CREDIT_NOTE' THEN -1 ELSE 1 END)
                              FROM sales_invoices i WHERE i.project_id = p.id AND i.status = 'POSTED'), 0) AS invoiced,
@@ -201,9 +201,9 @@ public class ProjectController {
         jdbc.sql("""
                 INSERT INTO projects (id, tenant_id, legal_entity_id, number, name, description, origin, customer_id,
                     tender_id, business_line_id, stage, manager, start_date, target_date, support_until,
-                    contract_value, budget, created_by)
+                    contract_value, quoted_value, budget, created_by)
                 VALUES (:id, :tenant, :entity, :number, :name, :description, :origin, :customer, :tender,
-                    :businessLine, :stage, :manager, :start, :target, :support, :contract, :budget, :user)
+                    :businessLine, :stage, :manager, :start, :target, :support, :contract, :quoted, :budget, :user)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -221,6 +221,7 @@ public class ProjectController {
                 .param("target", r.targetDate())
                 .param("support", r.supportUntil())
                 .param("contract", r.contractValue())
+                .param("quoted", r.quotedValue())
                 .param("budget", r.budget())
                 .param("user", AuthenticatedUser.userIdOrNull())
                 .update();
@@ -235,16 +236,26 @@ public class ProjectController {
     @Transactional
     public ProjectDetail update(@PathVariable UUID id, @Valid @RequestBody ProjectRequest r) {
         Project current = find(id);
-        if (!current.origin().equals("INTERNAL") && r.customerId() == null) {
+        // A company idea can become a customer job and back; a won tender stays a tender project.
+        String origin = current.origin();
+        if (r.origin() != null && !r.origin().equals(origin)) {
+            if (origin.equals("TENDER") || r.origin().equals("TENDER")) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Only projects from won tenders are tender projects");
+            }
+            origin = r.origin();
+        }
+        if (!origin.equals("INTERNAL") && r.customerId() == null) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Choose the customer for this project");
         }
         requireCustomer(r.customerId());
         UUID businessLine = java.util.Objects.equals(r.businessLineId(), current.businessLineId())
                 ? current.businessLineId() : BusinessLines.requireActive(jdbc, r.businessLineId());
         jdbc.sql("""
-                UPDATE projects SET name = :name, description = :description, customer_id = :customer,
-                       business_line_id = :businessLine, manager = :manager, start_date = :start,
-                       target_date = :target, support_until = :support, contract_value = :contract, budget = :budget
+                UPDATE projects SET name = :name, description = :description, origin = :origin,
+                       customer_id = :customer, business_line_id = :businessLine, manager = :manager,
+                       start_date = :start, target_date = :target, support_until = :support,
+                       contract_value = :contract, quoted_value = :quoted, budget = :budget
                 WHERE id = :id
                 """)
                 .param("id", id)
@@ -256,7 +267,9 @@ public class ProjectController {
                 .param("start", r.startDate())
                 .param("target", r.targetDate())
                 .param("support", r.supportUntil())
+                .param("origin", origin)
                 .param("contract", r.contractValue())
+                .param("quoted", r.quotedValue())
                 .param("budget", r.budget())
                 .update();
         audit.record(AuthenticatedUser.userId(), "PROJECT_UPDATED", "project", id, Map.of("number", current.number()));
@@ -275,7 +288,11 @@ public class ProjectController {
                     + current.status().toLowerCase() + "; reopen it first");
         }
         if (current.stage().equals(r.stage())) {
-            throw new ApiException(HttpStatus.CONFLICT, "Project " + current.number() + " is already at that stage");
+            // Nothing to move; keep the note if one was written.
+            if (blankToNull(r.note()) != null) {
+                event(current.legalEntityId(), id, "NOTE", null, null, null, r.note());
+            }
+            return get(id);
         }
         jdbc.sql("UPDATE projects SET stage = :stage WHERE id = :id").param("stage", r.stage()).param("id", id).update();
         event(current.legalEntityId(), id, "STAGE", current.stage(), r.stage(), null, r.note());
@@ -434,7 +451,7 @@ public class ProjectController {
     public record ProjectRequest(@NotNull UUID entityId, @NotBlank String name, String description,
             @Pattern(regexp = "INTERNAL|CUSTOMER|TENDER") String origin, UUID customerId, UUID businessLineId,
             String stage, String manager, LocalDate startDate, LocalDate targetDate, LocalDate supportUntil,
-            BigDecimal contractValue, BigDecimal budget, String notes) {
+            BigDecimal contractValue, BigDecimal budget, String notes, BigDecimal quotedValue) {
     }
 
     public record StageChange(@NotBlank String stage, String note) {
@@ -455,7 +472,8 @@ public class ProjectController {
             String origin, UUID customerId, String customerName, UUID tenderId, String tenderNumber,
             UUID businessLineId, String businessLineName, String stage, String status, String stopReason,
             String outcomeNotes, String manager, LocalDate startDate, LocalDate targetDate, LocalDate closedDate,
-            LocalDate supportUntil, BigDecimal contractValue, BigDecimal budget, BigDecimal invoiced,
+            LocalDate supportUntil, BigDecimal contractValue, BigDecimal quotedValue, BigDecimal budget,
+            BigDecimal invoiced,
             BigDecimal costs, OffsetDateTime createdAt) {
     }
 

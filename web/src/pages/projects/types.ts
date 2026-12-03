@@ -76,6 +76,7 @@ export interface Project {
   closedDate: string | null;
   supportUntil: string | null;
   contractValue: string | null;
+  quotedValue: string | null;
   budget: string | null;
   invoiced: string;
   costs: string;

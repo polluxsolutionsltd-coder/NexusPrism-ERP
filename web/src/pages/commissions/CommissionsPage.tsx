@@ -221,8 +221,10 @@ function Agreements() {
 function Agents() {
   const { api, can, entity } = useSession();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Agent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useLoad(() => api.get<Agent[]>('/api/v1/commissions/agents'), []);
+  const canEdit = can('commissions.manage') && can('purchasing.manage');
 
   async function toggle(a: Agent) {
     setError(null);
@@ -241,6 +243,7 @@ function Agents() {
       </PageHeader>
       <p className="muted">People or firms who bring business to the group. Each is paid through a supplier record, so payments carry withholding tax and a payment voucher.</p>
       {adding && <AgentForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); list.reload(); }} />}
+      {editing && <AgentEditForm key={editing.id} agent={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} />}
       <ErrorText error={error ?? list.error} />
       {!list.data ? <Loading /> : list.data.length === 0 ? <Empty>No agents yet.</Empty> : (
         <table>
@@ -251,7 +254,10 @@ function Agents() {
                 <td>{a.code}</td><td>{a.name}</td><td>{a.kraPin ?? ''}</td><td>{a.phone ?? ''}</td><td>{a.bankDetails ?? ''}</td><td>{a.notes ?? ''}</td>
                 <td><StatusTag status={a.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
                 <td><DocumentActions compact path={`/api/v1/documents/commission-statements/${a.id}.pdf?entityId=${entity!.id}`} number={`Commission statement ${a.name}`} /></td>
-                <td>{can('commissions.manage') && <button type="button" className="link" onClick={() => toggle(a)}>{a.isActive ? 'Deactivate' : 'Reactivate'}</button>}</td>
+                <td className="row-actions">
+                  {canEdit && <button type="button" className="link" onClick={() => setEditing(a)}>Edit</button>}{' '}
+                  {can('commissions.manage') && <button type="button" className="link" onClick={() => toggle(a)}>{a.isActive ? 'Deactivate' : 'Reactivate'}</button>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -309,6 +315,57 @@ function AgentForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
         </div>
         <ErrorText error={error} />
         <div className="form-actions"><button type="submit">Save agent</button></div>
+      </form>
+    </Panel>
+  );
+}
+
+function AgentEditForm({ agent, onClose, onSaved }: { agent: Agent; onClose: () => void; onSaved: () => void }) {
+  const { api } = useSession();
+  const [f, setF] = useState({
+    name: agent.name, kraPin: agent.kraPin ?? '', phone: agent.phone ?? '', email: agent.email ?? '',
+    bankDetails: agent.bankDetails ?? '', notes: agent.notes ?? '', isActive: agent.isActive,
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.put(`/api/v1/commissions/agents/${agent.id}`, {
+        ...f, kraPin: f.kraPin || null, phone: f.phone || null, email: f.email || null,
+        bankDetails: f.bankDetails || null, notes: f.notes || null,
+      });
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={`Edit ${agent.name} (${agent.code})`} onClose={onClose}>
+      <form onSubmit={submit} className="stack">
+        <div className="grid-form">
+          <label className="wide">Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
+          <label>KRA PIN<input value={f.kraPin} onChange={(e) => setF({ ...f, kraPin: e.target.value })} placeholder="A012345678Z" /></label>
+          <label>Phone<input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+          <label>Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+          <label className="wide">Bank or M-PESA details<input value={f.bankDetails} onChange={(e) => setF({ ...f, bankDetails: e.target.value })} /></label>
+          <label className="wide">Notes<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+          <label>Status
+            <select value={f.isActive ? 'yes' : 'no'} onChange={(e) => setF({ ...f, isActive: e.target.value === 'yes' })}>
+              <option value="yes">Active</option>
+              <option value="no">Inactive</option>
+            </select>
+          </label>
+        </div>
+        <p className="muted">These details are on the agent's supplier record ({agent.code}), so bills and payment vouchers use them too.</p>
+        <ErrorText error={error} />
+        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
       </form>
     </Panel>
   );

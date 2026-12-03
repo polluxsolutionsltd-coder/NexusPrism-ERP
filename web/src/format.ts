@@ -25,3 +25,9 @@ export function addDays(date: string, days: number): string {
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
+
+/** Reads a number typed by a person, allowing thousands separators: "1,250,000.50" → 1250000.5. */
+export function num(value: string | number | null | undefined): number {
+  if (value === null || value === undefined) return NaN;
+  return Number(String(value).replace(/[,\s_]/g, ''));
+}

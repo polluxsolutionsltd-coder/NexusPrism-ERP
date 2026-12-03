@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
@@ -123,7 +124,8 @@ function ProjectView({ id }: { id: string }) {
         {manage && !mode && <button className="secondary" onClick={() => setMode('status')}>{running ? 'Hold, complete or stop' : 'Reopen'}</button>}
         {manage && running && !mode && <button onClick={() => setMode('link')}>Add a document</button>}
       </PageHeader>
-      <StageSteps stages={PROJECT_STAGES} path={path} current={p.stage} closed={!running} />
+      <StageSteps stages={PROJECT_STAGES} path={path} current={p.stage} closed={!running}
+        onPick={manage && running ? (to) => confirm(`Move ${p.number} to ${label(PROJECT_STAGES, to)}?`) && act('post', 'stage', { stage: to }) : undefined} />
       {mode === 'edit' && <ProjectForm project={p} onClose={() => setMode(null)} onSaved={() => { setMode(null); detail.reload(); }} />}
       {mode === 'status' && <StatusForm project={p} onClose={() => setMode(null)} onSaved={() => { setMode(null); detail.reload(); }} />}
       {mode === 'link' && <LinkForm project={p} onClose={() => setMode(null)} onLink={async (type, docId) => { await act('post', 'documents', { type, documentId: docId }); setMode(null); }} />}
@@ -148,7 +150,8 @@ function ProjectView({ id }: { id: string }) {
       <h3>Money ({cur}, before VAT)</h3>
       <div className="stat-row">
         {p.contractValue && <div><span>Contract value</span><strong>{money(p.contractValue)}</strong></div>}
-        <div><span>Quoted</span><strong>{money(f.quoted)}</strong></div>
+        {p.quotedValue && <div><span>Quoted</span><strong>{money(p.quotedValue)}</strong></div>}
+        {(!p.quotedValue || Number(f.quoted) > 0) && <div><span>{p.quotedValue ? 'On linked quotations' : 'Quoted (linked quotations)'}</span><strong>{money(f.quoted)}</strong></div>}
         <div><span>Invoiced</span><strong>{money(f.invoiced)}</strong></div>
         <div><span>Costs (posted bills)</span><strong>{money(f.costs)}</strong></div>
         <div><span>On order</span><strong>{money(f.onOrder)}</strong></div>
@@ -213,6 +216,7 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
     targetDate: project?.targetDate ?? '',
     supportUntil: project?.supportUntil ?? '',
     contractValue: project?.contractValue ?? '',
+    quotedValue: project?.quotedValue ?? '',
     budget: project?.budget ?? '',
     stage: '',
     notes: '',
@@ -245,7 +249,7 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
       <form onSubmit={submit} className="stack">
         <div className="grid-form">
           <label className="full">Name<input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Electronic cargo seal prototype" required /></label>
-          {!project && (
+          {(!project || project.origin !== 'TENDER') && (
             <label>Kind
               <select value={f.origin} onChange={(e) => set({ origin: e.target.value, stage: '' })}>
                 {PROJECT_ORIGINS.filter(([k]) => k !== 'TENDER').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -270,8 +274,9 @@ function ProjectForm({ project, onClose, onSaved }: { project?: Project; onClose
           <label>Start<input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></label>
           <label>Target completion<input type="date" value={f.targetDate} onChange={(e) => set({ targetDate: e.target.value })} /></label>
           <label>Support until<input type="date" value={f.supportUntil} onChange={(e) => set({ supportUntil: e.target.value })} /></label>
-          <label>Contract value ({entity!.baseCurrency})<input inputMode="decimal" value={f.contractValue} onChange={(e) => set({ contractValue: e.target.value })} /></label>
-          <label>Cost budget ({entity!.baseCurrency})<input inputMode="decimal" value={f.budget} onChange={(e) => set({ budget: e.target.value })} /></label>
+          <label>Quoted amount ({entity!.baseCurrency})<AmountInput value={f.quotedValue} onChange={(e) => set({ quotedValue: e.target.value })} /></label>
+          <label>Contract value ({entity!.baseCurrency})<AmountInput value={f.contractValue} onChange={(e) => set({ contractValue: e.target.value })} /></label>
+          <label>Cost budget ({entity!.baseCurrency})<AmountInput value={f.budget} onChange={(e) => set({ budget: e.target.value })} /></label>
           <label className="full">Description<textarea rows={2} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
           {!project && <label className="full">Note<input value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
         </div>

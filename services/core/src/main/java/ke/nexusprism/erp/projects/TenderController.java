@@ -242,7 +242,10 @@ public class TenderController {
         Tender current = lockOpen(id);
         requireStage(r.stage());
         if (current.stage().equals(r.stage())) {
-            throw new ApiException(HttpStatus.CONFLICT, "Tender " + current.number() + " is already at that stage");
+            if (blankToNull(r.note()) != null) {
+                event(current.legalEntityId(), id, "NOTE", null, null, null, r.note());
+            }
+            return get(id);
         }
         jdbc.sql("UPDATE tenders SET stage = :stage WHERE id = :id").param("stage", r.stage()).param("id", id).update();
         event(current.legalEntityId(), id, "STAGE", current.stage(), r.stage(), null, r.note());
@@ -280,7 +283,7 @@ public class TenderController {
                     current.description(), "TENDER", customerId, current.businessLineId(), null,
                     p == null ? null : p.manager(), p != null && p.startDate() != null ? p.startDate() : date,
                     p == null ? null : p.targetDate(), p == null ? null : p.supportUntil(), contract,
-                    p == null ? null : p.budget(), "From tender " + current.number());
+                    p == null ? null : p.budget(), "From tender " + current.number(), current.bidAmount());
             jdbc.sql("UPDATE tenders SET customer_id = :customer WHERE id = :id")
                     .param("customer", customerId).param("id", id).update();
             projectId = projects.insert(current.legalEntityId(), request, "TENDER", "DESIGN", id);

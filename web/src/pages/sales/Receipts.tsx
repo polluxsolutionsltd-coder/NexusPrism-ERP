@@ -1,7 +1,8 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
-import { money, round2, today } from '../../format';
+import { money, round2, today, num } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel } from '../../components/ui';
 import { AccountSelect, BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { DocumentActions } from '../../components/DocumentActions';
@@ -64,8 +65,8 @@ function NewReceipt({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
 
   const invoices = open.data ?? [];
   const currency = invoices[0]?.currency ?? customers.data?.find((c) => c.customer.id === customerId)?.customer.currency ?? entity!.baseCurrency;
-  const settled = round2((Number(f.amount) || 0) + (Number(f.withheldVat) || 0) + (Number(f.withheldTax) || 0));
-  const allocated = round2(Object.values(alloc).reduce((s, v) => s + (Number(v) || 0), 0));
+  const settled = round2((num(f.amount) || 0) + (num(f.withheldVat) || 0) + (num(f.withheldTax) || 0));
+  const allocated = round2(Object.values(alloc).reduce((s, v) => s + (num(v) || 0), 0));
 
   /** Fills allocations oldest first from the amount settled. */
   function autoAllocate() {
@@ -96,7 +97,7 @@ function NewReceipt({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
         withheldVat: f.withheldVat || '0',
         withheldTax: f.withheldTax || '0',
         businessLineId: f.businessLineId || null,
-        allocations: Object.entries(alloc).filter(([, v]) => Number(v) > 0).map(([invoiceId, amount]) => ({ invoiceId, amount })),
+        allocations: Object.entries(alloc).filter(([, v]) => num(v) > 0).map(([invoiceId, amount]) => ({ invoiceId, amount })),
       });
       onSaved();
     } catch (err) {
@@ -128,11 +129,11 @@ function NewReceipt({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
           </label>
           <label>Reference<input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} placeholder="M-PESA code, cheque no." /></label>
           {currency !== entity!.baseCurrency && (
-            <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={f.exchangeRate} onChange={(e) => setF({ ...f, exchangeRate: e.target.value })} required /></label>
+            <label>Rate to {entity!.baseCurrency}<AmountInput value={f.exchangeRate} onChange={(e) => setF({ ...f, exchangeRate: e.target.value })} required /></label>
           )}
-          <label>Cash received ({currency})<input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
-          <label>VAT withheld<input className="num" inputMode="decimal" value={f.withheldVat} onChange={(e) => setF({ ...f, withheldVat: e.target.value })} /></label>
-          <label>Income tax withheld<input className="num" inputMode="decimal" value={f.withheldTax} onChange={(e) => setF({ ...f, withheldTax: e.target.value })} /></label>
+          <label>Cash received ({currency})<AmountInput className="num" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
+          <label>VAT withheld<AmountInput className="num" value={f.withheldVat} onChange={(e) => setF({ ...f, withheldVat: e.target.value })} /></label>
+          <label>Income tax withheld<AmountInput className="num" value={f.withheldTax} onChange={(e) => setF({ ...f, withheldTax: e.target.value })} /></label>
         </div>
         {customerId && (
           <>
@@ -148,7 +149,7 @@ function NewReceipt({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
                     <tr key={i.id}>
                       <td>{i.number}</td><td>{i.invoiceDate}</td><td>{i.dueDate}</td>
                       <td className="num">{i.currency} {money(i.balanceDue)}</td>
-                      <td><input className="num" inputMode="decimal" value={alloc[i.id] ?? ''} disabled={i.currency !== currency}
+                      <td><AmountInput className="num" value={alloc[i.id] ?? ''} disabled={i.currency !== currency}
                         onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} /></td>
                     </tr>
                   ))}

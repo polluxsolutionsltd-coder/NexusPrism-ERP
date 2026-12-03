@@ -204,3 +204,6 @@ code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0
 .note-box { display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem; }
 .note-box input { flex: 1; }
 .detail-grid div span.tag { display: inline-block; font-size: 0.78rem; color: inherit; }
+.stage-steps li.pickable { cursor: pointer; }
+.stage-steps li.pickable:hover { outline: 2px solid var(--np-violet); }
+.row-actions button + button { margin-left: 0.75rem; }
