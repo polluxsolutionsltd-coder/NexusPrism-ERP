@@ -65,16 +65,19 @@ public class DocumentPdfController {
     private final CommissionService commissions;
     private final ke.nexusprism.erp.projects.CertificateController certificates;
     private final ke.nexusprism.erp.projects.HandoverController handovers;
+    private final ke.nexusprism.erp.payroll.PayrollRunController payroll;
 
     public DocumentPdfController(JdbcClient jdbc, LegalEntityRepository entities, QuotationController quotations,
             SalesInvoiceService invoices, ReceiptService receipts, PurchaseOrderController orders,
             SupplierBillService bills, SupplierPaymentService payments, EtimsService etims,
             DocumentPdfRenderer renderer, CommissionService commissions,
             ke.nexusprism.erp.projects.CertificateController certificates,
-            ke.nexusprism.erp.projects.HandoverController handovers) {
+            ke.nexusprism.erp.projects.HandoverController handovers,
+            ke.nexusprism.erp.payroll.PayrollRunController payroll) {
         this.commissions = commissions;
         this.certificates = certificates;
         this.handovers = handovers;
+        this.payroll = payroll;
         this.jdbc = jdbc;
         this.entities = entities;
         this.quotations = quotations;
@@ -512,6 +515,72 @@ public class DocumentPdfController {
                 h.status().equals("SIGNED") ? null : "DRAFT", "Customer",
                 p.customerId() != null ? customer(p.customerId()) : new Party(p.name(), null, null, null, null),
                 fields, null, table, null, List.of(), notes, null, null, boxes, more, signed);
+        return respond(doc, entity, download);
+    }
+
+    /** A payslip. Payroll staff can print any; employees their own from approved runs. */
+    @GetMapping("/payslips/{id}.pdf")
+    @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> payslip(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean download) {
+        var d = payroll.payslip(id);
+        var s = d.payslip();
+        var r = d.run();
+        var entity = entities.require(r.legalEntityId());
+        String month = r.period().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK));
+        var fields = new ArrayList<Field>();
+        fields.add(new Field("Pay period", month));
+        fields.add(new Field("Pay date", date(r.payDate())));
+        fields.add(new Field("Staff number", s.staffCode()));
+        if (s.jobTitle() != null) {
+            fields.add(new Field("Job title", s.jobTitle()));
+        }
+        if (s.department() != null) {
+            fields.add(new Field("Department", s.department()));
+        }
+        fields.add(new Field("NSSF number", s.nssfNumber() == null ? "Not given" : s.nssfNumber()));
+        fields.add(new Field("SHA number", s.shifNumber() == null ? "Not given" : s.shifNumber()));
+        fields.add(new Field("Paid to", s.payTo()));
+        var earnings = new ArrayList<List<String>>();
+        var deductions = new ArrayList<List<String>>();
+        for (var l : d.lines()) {
+            if (l.kind().equals("EARNING")) {
+                earnings.add(List.of(l.name() + (l.taxable() ? "" : " (not taxable)"), money(l.amount())));
+            } else {
+                deductions.add(List.of(l.name(), money(l.amount())));
+            }
+        }
+        earnings.add(List.of("Gross pay", money(s.grossPay())));
+        var statutory = new ArrayList<List<String>>();
+        statutory.add(List.of("NSSF tier I", money(s.nssfTier1())));
+        statutory.add(List.of("NSSF tier II", money(s.nssfTier2())));
+        statutory.add(List.of("SHIF", money(s.shif())));
+        statutory.add(List.of("Affordable housing levy", money(s.housingLevy())));
+        statutory.add(List.of("PAYE", money(s.paye())));
+        var more = new ArrayList<Table>();
+        more.add(new Table("Statutory deductions", List.of("Deduction", "Amount"), statutory));
+        if (!deductions.isEmpty()) {
+            more.add(new Table("Other deductions", List.of("Deduction", "Amount"), deductions));
+        }
+        more.add(new Table("Tax calculation", List.of("", "Amount"), List.of(
+                List.of("Taxable earnings", money(s.taxableGross())),
+                List.of("Less NSSF, SHIF and housing levy", money(s.taxableGross().subtract(s.taxablePay()))),
+                List.of("Taxable pay", money(s.taxablePay())),
+                List.of("Tax charged", money(s.taxCharged())),
+                List.of("Less personal relief", money(s.personalRelief())),
+                List.of("PAYE", money(s.paye())))));
+        more.add(new Table("Paid by the employer on top of your pay", List.of("Contribution", "Amount"), List.of(
+                List.of("NSSF (employer)", money(s.employerNssf())),
+                List.of("Affordable housing levy (employer)", money(s.employerHousing())),
+                List.of("NITA levy", money(s.nita())))));
+        BigDecimal deducted = s.grossPay().subtract(s.netPay());
+        var doc = new PrintableDocument(company(entity), "PAYSLIP", r.number() + "/" + s.staffCode(),
+                r.status().equals("DRAFT") ? "DRAFT" : null, "Employee",
+                new Party(s.staffName(), s.kraPin(), null, null, null), fields, null,
+                new Table("Earnings", List.of("Earning", "Amount"), earnings), entity.baseCurrency(),
+                List.of(new Field("Gross pay", money(s.grossPay())), new Field("Total deductions", money(deducted)),
+                        new Field("Net pay", money(s.netPay()))),
+                "This payslip is confidential.", null, null, List.of(), more);
         return respond(doc, entity, download);
     }
 

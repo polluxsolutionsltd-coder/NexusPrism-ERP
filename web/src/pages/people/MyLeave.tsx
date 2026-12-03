@@ -3,6 +3,9 @@ import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { Empty, ErrorText, Loading, Panel, StatusTag } from '../../components/ui';
 import { CERT_STATE, days, type Balance, type EmployeeDetail, type LeaveType } from './types';
+import { money } from '../../format';
+import { DocumentActions } from '../../components/DocumentActions';
+import { monthName, type MySlip } from './payTypes';
 
 type Me = { detail: EmployeeDetail | null; canApprove: boolean; canManage: boolean };
 
@@ -32,6 +35,7 @@ export function MyLeave() {
   const [year, setYear] = useState(new Date().getFullYear());
   const me = useLoad(() => api.get<Me>(`/api/v1/hr/me?entityId=${entity!.id}&year=${year}`), [entity!.id, year]);
   const [asking, setAsking] = useState(false);
+  const slips = useLoad(() => api.get<MySlip[]>(`/api/v1/payroll/me/payslips?entityId=${entity!.id}`), [entity!.id]);
   const [error, setError] = useState<string | null>(null);
   if (me.error) return <ErrorText error={me.error} />;
   if (!me.data) return <Loading />;
@@ -75,6 +79,20 @@ export function MyLeave() {
             ))}
           </tbody>
         </table>
+      )}
+      {slips.data && slips.data.length > 0 && (
+        <>
+          <h4 className="group-title">Your payslips</h4>
+          <table>
+            <thead><tr><th>Month</th><th>Paid on</th><th className="num">Gross pay</th><th className="num">Net pay</th><th /></tr></thead>
+            <tbody>
+              {slips.data.map((s) => (
+                <tr key={s.id}><td>{monthName(s.period)}</td><td>{s.payDate}</td><td className="num">{money(s.grossPay)}</td><td className="num">{money(s.netPay)}</td>
+                  <td><DocumentActions path={`/api/v1/documents/payslips/${s.id}.pdf`} number={`${s.runNumber}-payslip`} compact /></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       {d.certifications.length > 0 && (
         <>

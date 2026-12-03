@@ -72,6 +72,13 @@ public final class Permissions {
     /** Approve or reject other people's leave requests. */
     public static final String LEAVE_APPROVE = "leave.approve";
 
+    /** See pay terms, payroll runs and payslips. */
+    public static final String PAYROLL_READ = "payroll.read";
+    /** Set pay terms and statutory rates; prepare payroll runs. */
+    public static final String PAYROLL_MANAGE = "payroll.manage";
+    /** Approve payroll runs (posting them to the ledger) and record salary payments. */
+    public static final String PAYROLL_APPROVE = "payroll.approve";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
@@ -80,7 +87,7 @@ public final class Permissions {
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
             PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
-            HR_READ, HR_MANAGE, LEAVE_APPROVE,
+            HR_READ, HR_MANAGE, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
