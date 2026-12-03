@@ -22,16 +22,20 @@ const SECTIONS: { key: string; label: string; permission?: string; render: (sub:
 
 export function App() {
   const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((reason?: string) => {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken(null);
+    setNotice(reason ?? null);
   }, []);
 
   if (!token) {
     return (
       <SignIn
+        notice={notice}
         onSignedIn={(t) => {
+          setNotice(null);
           sessionStorage.setItem(TOKEN_KEY, t);
           setToken(t);
         }}
@@ -41,7 +45,17 @@ export function App() {
   return <Shell token={token} onSignOut={signOut} />;
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
+/** The permissions a token was issued with; the server checks requests against these. */
+function tokenPermissions(token: string): string[] | null {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return Array.isArray(payload.perms) ? payload.perms : null;
+  } catch {
+    return null;
+  }
+}
+
+function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (token: string) => void }) {
   const [tenant, setTenant] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -66,6 +80,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
     <main className="card narrow">
       <img className="login-logo" src="/logo-full.png" alt="NexusPrism ERP — Manage your enterprise" />
       <form onSubmit={submit} className="stack">
+        {notice && <p className="inline-note">{notice}</p>}
         <label>
           Organisation
           <input value={tenant} onChange={(e) => setTenant(e.target.value)} placeholder="e.g. pollux-group" required />
@@ -88,7 +103,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   );
 }
 
-function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
+function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: string) => void }) {
   const http = useMemo(() => client(token), [token]);
   const [me, setMe] = useState<Me | null>(null);
   const [entities, setEntities] = useState<LegalEntity[]>([]);
@@ -101,6 +116,14 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
     (async () => {
       try {
         const profile = await http.get<Me>('/api/v1/me');
+        // Requests are checked against the permissions in the token, which are fixed at
+        // sign-in. If the user's roles have changed since (e.g. an upgrade added new
+        // permissions), start a fresh session rather than show screens that will be refused.
+        const granted = tokenPermissions(token);
+        if (granted && [...granted].sort().join() !== [...profile.permissions].sort().join()) {
+          onSignOut('Your permissions have changed. Please sign in again.');
+          return;
+        }
         setMe(profile);
         if (profile.permissions.includes('entities.read')) {
           setEntities(await http.get<LegalEntity[]>('/api/v1/legal-entities'));
@@ -110,7 +133,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
         else setError((err as Error).message);
       }
     })();
-  }, [http, entitiesVersion, onSignOut]);
+  }, [http, token, entitiesVersion, onSignOut]);
 
   const entity = entities.find((e) => e.id === entityId) ?? entities[0] ?? null;
 
@@ -118,7 +141,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
     return (
       <main className="card">
         <p className="error">{error}</p>
-        <button onClick={onSignOut}>Sign in again</button>
+        <button onClick={() => onSignOut()}>Sign in again</button>
       </main>
     );
   }
@@ -166,7 +189,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: () => void }) {
                 </select>
               </label>
             )}
-            <button className="secondary" onClick={onSignOut}>
+            <button className="secondary" onClick={() => onSignOut()}>
               Sign out
             </button>
           </div>
