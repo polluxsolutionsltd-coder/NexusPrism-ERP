@@ -62,7 +62,7 @@ public class ProjectController {
     }
 
     /** Amounts are in the company's base currency, before VAT. */
-    private static final String SELECT_SQL = """
+    private static final String SELECT_SQL = ("""
             SELECT p.id, p.legal_entity_id, p.number, p.name, p.description, p.origin, p.customer_id,
                    c.name AS customer_name, p.tender_id, t.number AS tender_number, p.business_line_id,
                    bl.name AS business_line_name, p.stage, p.status, p.stop_reason, p.outcome_notes, p.manager,
@@ -70,14 +70,13 @@ public class ProjectController {
                    coalesce((SELECT sum(round(i.subtotal * i.exchange_rate, 2)
                                         * CASE WHEN i.kind = 'CREDIT_NOTE' THEN -1 ELSE 1 END)
                              FROM sales_invoices i WHERE i.project_id = p.id AND i.status = 'POSTED'), 0) AS invoiced,
-                   coalesce((SELECT sum(round(b.subtotal * b.exchange_rate, 2))
-                             FROM supplier_bills b WHERE b.project_id = p.id AND b.status = 'POSTED'), 0) AS costs,
+                   %s AS costs,
                    p.created_at
             FROM projects p
             LEFT JOIN customers c ON c.id = p.customer_id
             LEFT JOIN tenders t ON t.id = p.tender_id
             LEFT JOIN business_lines bl ON bl.id = p.business_line_id
-            """;
+            """).formatted(CostingController.COST_SQL);
 
     @GetMapping
     @PreAuthorize("hasAuthority('projects.read')")
