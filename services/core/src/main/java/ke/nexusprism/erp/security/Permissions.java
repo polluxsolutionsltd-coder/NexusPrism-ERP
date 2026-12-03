@@ -65,6 +65,13 @@ public final class Permissions {
     /** Adjust stock: opening balances, count differences and write-offs. */
     public static final String INVENTORY_ADJUST = "inventory.adjust";
 
+    /** See employee records, leave and certifications (not pay). */
+    public static final String HR_READ = "hr.read";
+    /** Maintain employee records, leave types, holidays, balances and certifications. */
+    public static final String HR_MANAGE = "hr.manage";
+    /** Approve or reject other people's leave requests. */
+    public static final String LEAVE_APPROVE = "leave.approve";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
@@ -73,6 +80,7 @@ public final class Permissions {
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
             PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
+            HR_READ, HR_MANAGE, LEAVE_APPROVE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
