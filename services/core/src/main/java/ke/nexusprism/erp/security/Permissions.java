@@ -54,6 +54,13 @@ public final class Permissions {
     /** Configure the KRA eTIMS connection. */
     public static final String ETIMS_MANAGE = "etims.manage";
 
+    /** See stock, items, warehouses, serials and reels. */
+    public static final String INVENTORY_READ = "inventory.read";
+    /** Maintain items and warehouses; receive, issue, return and transfer stock. */
+    public static final String INVENTORY_MANAGE = "inventory.manage";
+    /** Adjust stock: opening balances, count differences and write-offs. */
+    public static final String INVENTORY_ADJUST = "inventory.adjust";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
@@ -61,11 +68,12 @@ public final class Permissions {
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
             PROJECTS_READ, PROJECTS_MANAGE,
+            INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
             USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ,
-            PROJECTS_READ);
+            PROJECTS_READ, INVENTORY_READ);
 
     private Permissions() {
     }
