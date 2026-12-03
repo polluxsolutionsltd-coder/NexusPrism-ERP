@@ -94,6 +94,9 @@ public class DocumentPdfRenderer {
             if (doc.etims() != null) {
                 pdf.add(etims(writer, doc.etims()));
             }
+            if (doc.signed() != null) {
+                pdf.add(signed(doc.signed()));
+            }
             if (doc.signatures() != null && !doc.signatures().isEmpty()) {
                 pdf.add(signatures(doc.signatures()));
             }
@@ -358,6 +361,31 @@ public class DocumentPdfRenderer {
             q.setPadding(6);
             t.addCell(q);
         }
+        return t;
+    }
+
+    private PdfPTable signed(PrintableDocument.Signed signed) {
+        PdfPTable t = new PdfPTable(new float[] {1f, 1f});
+        t.setWidthPercentage(100);
+        t.setSpacingBefore(20);
+        t.setKeepTogether(true);
+        PdfPCell c = plain();
+        c.addElement(new Paragraph(signed.heading().toUpperCase(), LABEL));
+        Image img = logo(signed.image());
+        if (img != null) {
+            img.scaleToFit(200, 70);
+            c.addElement(img);
+        }
+        PdfPTable line = new PdfPTable(1);
+        line.setWidthPercentage(100);
+        PdfPCell l = new PdfPCell(new Phrase(signed.name() + (has(signed.detail()) ? "  ·  " + signed.detail() : ""), BODY));
+        l.setBorder(Rectangle.TOP);
+        l.setBorderColor(MUTED);
+        l.setPaddingTop(4);
+        line.addCell(l);
+        c.addElement(line);
+        t.addCell(c);
+        t.addCell(plain());
         return t;
     }
 

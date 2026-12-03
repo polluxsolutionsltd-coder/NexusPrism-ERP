@@ -63,12 +63,18 @@ public class DocumentPdfController {
     private final EtimsService etims;
     private final DocumentPdfRenderer renderer;
     private final CommissionService commissions;
+    private final ke.nexusprism.erp.projects.CertificateController certificates;
+    private final ke.nexusprism.erp.projects.HandoverController handovers;
 
     public DocumentPdfController(JdbcClient jdbc, LegalEntityRepository entities, QuotationController quotations,
             SalesInvoiceService invoices, ReceiptService receipts, PurchaseOrderController orders,
             SupplierBillService bills, SupplierPaymentService payments, EtimsService etims,
-            DocumentPdfRenderer renderer, CommissionService commissions) {
+            DocumentPdfRenderer renderer, CommissionService commissions,
+            ke.nexusprism.erp.projects.CertificateController certificates,
+            ke.nexusprism.erp.projects.HandoverController handovers) {
         this.commissions = commissions;
+        this.certificates = certificates;
+        this.handovers = handovers;
         this.jdbc = jdbc;
         this.entities = entities;
         this.quotations = quotations;
@@ -382,6 +388,152 @@ public class DocumentPdfController {
                 party("suppliers", st.agent().supplierId()), fields, null, table, cur, totals, notes, null, null,
                 List.of("Prepared by", "Approved by"), more);
         return respond(doc, entity, download);
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Projects: test certificates and handovers
+    // ---------------------------------------------------------------------------------
+
+    private record ProjectInfo(UUID id, UUID entityId, String number, String name, UUID customerId) {
+    }
+
+    private ProjectInfo projectOf(String table, UUID id) {
+        // The table name is one of two constants below, never user input.
+        return jdbc.sql("SELECT p.id, p.legal_entity_id AS entity_id, p.number, p.name, p.customer_id FROM " + table
+                + " d JOIN projects p ON p.id = d.project_id WHERE d.id = :id")
+                .param("id", id)
+                .query(ProjectInfo.class)
+                .optional()
+                .orElseThrow(() -> new ke.nexusprism.erp.web.ApiException(org.springframework.http.HttpStatus.NOT_FOUND,
+                        "Document not found"));
+    }
+
+    @GetMapping("/certificates/{id}.pdf")
+    @PreAuthorize("hasAuthority('projects.read')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> certificate(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean download) {
+        var p = projectOf("test_certificates", id);
+        var entity = entities.require(p.entityId());
+        var c = certificates.get(p.id(), id);
+        var h = c.header();
+        boolean cable = h.kind().equals("CABLE_TEST");
+        boolean calibration = h.kind().equals("CALIBRATION");
+        var fields = new ArrayList<Field>();
+        fields.add(new Field("Project", p.number() + " · " + p.name()));
+        if (h.subject() != null) {
+            fields.add(new Field(calibration ? "Equipment" : "Subject", h.subject()));
+        }
+        if (h.standard() != null) {
+            fields.add(new Field("Standard", h.standard()));
+        }
+        fields.add(new Field("Tested on", date(h.testedOn())));
+        fields.add(new Field("Tested by", h.testedBy()));
+        if (h.instrument() != null) {
+            fields.add(new Field("Instrument", h.instrument() + (h.instrumentSerial() != null ? ", S/N " + h.instrumentSerial() : "")));
+        }
+        if (h.instrumentCalibratedUntil() != null) {
+            fields.add(new Field("Instrument calibrated until", date(h.instrumentCalibratedUntil())));
+        }
+        fields.add(new Field("Result", h.status().equals("ISSUED") ? h.result() : "Not issued"));
+        List<String> columns;
+        List<List<String>> rows;
+        if (cable) {
+            columns = List.of("#", "Link", "Length (m)", "Margin (dB)", "Result", "Remark");
+            rows = c.results().stream().map(r -> List.of(String.valueOf(r.lineNo()), r.point(), num(r.lengthM()),
+                    num(r.marginDb()), r.passed() ? "PASS" : "FAIL", nz(r.remark()))).toList();
+        } else if (calibration) {
+            columns = List.of("#", "Point", "Reference", "As found", "As left", "Tolerance", "Result");
+            rows = c.results().stream().map(r -> List.of(String.valueOf(r.lineNo()), r.point(),
+                    withUnit(r.reference(), r.unit()), withUnit(r.asFound(), r.unit()), withUnit(r.asLeft(), r.unit()),
+                    r.tolerance() == null ? "" : "± " + withUnit(r.tolerance(), r.unit()),
+                    r.passed() ? "PASS" : "FAIL")).toList();
+        } else {
+            columns = List.of("#", "Check", "Reading", "Result", "Remark");
+            rows = c.results().stream().map(r -> List.of(String.valueOf(r.lineNo()), r.point(),
+                    withUnit(r.asLeft() != null ? r.asLeft() : r.reference(), r.unit()), r.passed() ? "PASS" : "FAIL",
+                    nz(r.remark()))).toList();
+        }
+        String summary = h.points() + " point" + (h.points() == 1 ? "" : "s") + " tested, "
+                + (h.points() - h.failures()) + " passed, " + h.failures() + " failed.";
+        String notes = summary + (h.notes() != null ? " " + h.notes() : "")
+                + (h.status().equals("ISSUED") && h.issuedByName() != null
+                        ? " Issued by " + h.issuedByName() + " on "
+                                + date(h.issuedAt().atZoneSameInstant(NAIROBI).toLocalDate()) + "." : "");
+        var doc = new PrintableDocument(company(entity), certificateTitle(h.kind()), h.number(),
+                h.status().equals("ISSUED") ? null : "DRAFT", p.customerId() != null ? "Prepared for" : "Project",
+                p.customerId() != null ? customer(p.customerId()) : new Party(p.name(), null, null, null, null),
+                fields, null, new Table(h.title(), columns, rows), null, List.of(), notes, null, null,
+                List.of("Tested by", "Checked by"), List.of());
+        return respond(doc, entity, download);
+    }
+
+    @GetMapping("/handovers/{id}.pdf")
+    @PreAuthorize("hasAuthority('projects.read')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> handover(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean download) {
+        var p = projectOf("project_handovers", id);
+        var entity = entities.require(p.entityId());
+        var ho = handovers.get(p.id(), id);
+        var h = ho.header();
+        var fields = new ArrayList<Field>();
+        fields.add(new Field("Project", p.number() + " · " + p.name()));
+        fields.add(new Field("Handover date", date(h.handoverDate())));
+        if (h.warrantyUntil() != null) {
+            fields.add(new Field("Warranty and support until", date(h.warrantyUntil())));
+        }
+        if (h.recipientName() != null) {
+            fields.add(new Field("Received by", h.recipientName() + (h.recipientTitle() != null ? ", " + h.recipientTitle() : "")));
+        }
+        var table = new Table("Certificates handed over", List.of("Certificate", "Kind", "Title", "Result"),
+                ho.certificates().isEmpty() ? List.of(List.of("None attached", "", "", ""))
+                        : ho.certificates().stream().map(c -> List.of(c.number(), certificateTitle(c.kind()).toLowerCase(Locale.ROOT),
+                                c.title(), c.result())).toList());
+        var more = new ArrayList<Table>();
+        more.add(new Table("Scope delivered", List.of("Description"), List.of(List.of(h.scope()))));
+        if (h.snags() != null) {
+            more.add(new Table("Outstanding items accepted at handover", List.of("#", "Item"),
+                    java.util.stream.IntStream.range(0, h.snags().lines().toList().size())
+                            .mapToObj(i -> List.of(String.valueOf(i + 1), h.snags().lines().toList().get(i)))
+                            .toList()));
+        }
+        PrintableDocument.Signed signed = null;
+        List<String> boxes = List.of("Customer representative", "For " + entity.name());
+        if (h.status().equals("SIGNED")) {
+            signed = new PrintableDocument.Signed("Accepted for the customer", handovers.signature(id),
+                    h.recipientName() + (h.recipientTitle() != null ? ", " + h.recipientTitle() : ""),
+                    "Signed " + h.signedAt().atZoneSameInstant(NAIROBI)
+                            .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.UK))
+                            + (h.witnessedByName() != null ? " · witnessed by " + h.witnessedByName() : ""));
+            boxes = List.of();
+        }
+        String notes = "By signing, the customer accepts the works described as complete and handed over, subject to "
+                + "the outstanding items listed. The warranty and support period runs from the handover date.";
+        var doc = new PrintableDocument(company(entity), "HANDOVER CERTIFICATE", h.number(),
+                h.status().equals("SIGNED") ? null : "DRAFT", "Customer",
+                p.customerId() != null ? customer(p.customerId()) : new Party(p.name(), null, null, null, null),
+                fields, null, table, null, List.of(), notes, null, null, boxes, more, signed);
+        return respond(doc, entity, download);
+    }
+
+    private static String certificateTitle(String kind) {
+        return switch (kind) {
+            case "CABLE_TEST" -> "CABLE TEST CERTIFICATE";
+            case "CALIBRATION" -> "CALIBRATION CERTIFICATE";
+            case "COMMISSIONING" -> "COMMISSIONING CERTIFICATE";
+            default -> "TEST CERTIFICATE";
+        };
+    }
+
+    private static String num(BigDecimal v) {
+        return v == null ? "" : v.stripTrailingZeros().toPlainString();
+    }
+
+    private static String withUnit(BigDecimal v, String unit) {
+        return v == null ? "" : num(v) + (unit == null ? "" : " " + unit);
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
     }
 
     // ---------------------------------------------------------------------------------

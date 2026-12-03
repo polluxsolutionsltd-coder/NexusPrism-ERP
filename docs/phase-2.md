@@ -121,3 +121,40 @@ Sales, its milestone, retainer period or hours become free to invoice again.
 planned and completed. Average velocity is shown across completed sprints. Hours can be
 recorded against a sprint, and each sprint shows its hours, billable hours and approved
 labour cost.
+
+## Builds, test certificates and handover
+
+Four more project tabs cover structured cabling and data centre work.
+
+**Build** holds the zones of the job (data halls, comms rooms, floors) with their power and
+cooling capacity, and the racks in each zone with a height in U and a power budget. Each rack
+has an elevation: click an empty U to put a patch panel, switch, server, UPS or other item
+there, with its height, power draw and port count. Items cannot overlap or overhang the rack,
+and a rack cannot be made shorter than the equipment in it. Load bars compare the racks' draw
+with each rack's budget and each zone's power and cooling capacity, turning amber above 80%
+and red over 100%.
+
+**Port schedule** lists every link from a patch panel port to its far end, with media
+(Cat6/6A/7, OM3/OM4/OS2 fibre, coax) and length. A run such as 2A-01 to 2A-48 on PP1 ports 1
+to 48 is added in one step. Links are marked installed in bulk; they become passed or failed
+only when a cable test certificate covering them is issued.
+
+**Certificates** are numbered CERT-nnnnnn and come in four kinds: cable test, calibration,
+commissioning and other. Each records the standard, the test instrument and its calibration
+date, who tested and when, and a list of results:
+
+- Cable tests take each link's length and worst-case margin; a link passes at 0 dB or more.
+  "Add installed links" fills the list from the port schedule.
+- Calibrations take reference, as-found and as-left readings with a tolerance; a point passes
+  when the as-left reading is within the tolerance of the reference.
+- Any result can be set to pass or fail by hand instead.
+
+A draft can be edited. Issuing it (projects.approve) needs at least one result and an
+instrument calibration that is still valid on the test date. It sets the overall result, marks
+the links on the port schedule, and locks the certificate. Each has a PDF.
+
+**Handover** (HO-nnnnnn) records the scope handed over, open snags, warranty date, the
+recipient and the issued certificates in the pack. The customer signs on screen with a finger,
+stylus or mouse; the signature is stored as a PNG, the signing user is recorded as witness, the
+project log notes it, and the handover is locked (the database refuses any later change). The
+handover PDF carries the certificates, scope, snags and the signature.
