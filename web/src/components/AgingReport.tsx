@@ -3,6 +3,8 @@ import { useSession } from '../session';
 import { useLoad } from '../hooks';
 import { money, today } from '../format';
 import { Empty, ErrorText, Loading, PageHeader } from './ui';
+import { BusinessLineFilter } from './pickers';
+import { useAccountingLookups } from '../pages/accounting/lookups';
 
 interface AgingRow {
   partyId: string;
@@ -27,12 +29,18 @@ const COLUMNS: [keyof AgingRow, string][] = [
 /** Receivables or payables ageing, in the company's base currency. */
 export function AgingReport({ path, title, party }: { path: string; title: string; party: string }) {
   const { api, entity } = useSession();
+  const { businessLines } = useAccountingLookups();
   const [asOf, setAsOf] = useState(today());
-  const rows = useLoad(() => api.get<AgingRow[]>(`${path}?entityId=${entity!.id}&asOf=${asOf}`), [entity!.id, asOf]);
+  const [line, setLine] = useState('');
+  const rows = useLoad(
+    () => api.get<AgingRow[]>(`${path}?entityId=${entity!.id}&asOf=${asOf}${line ? `&businessLineId=${line}` : ''}`),
+    [entity!.id, asOf, line],
+  );
   const sum = (k: keyof AgingRow) => (rows.data ?? []).reduce((s, r) => s + Number(r[k]), 0);
   return (
     <>
       <PageHeader title={`${title} · ${entity!.name} (${entity!.baseCurrency})`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         <label className="inline">As of<input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
       </PageHeader>
       <ErrorText error={rows.error} />

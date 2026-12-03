@@ -8,13 +8,16 @@ import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from '../sales/DocumentForm';
 import { DocumentActions } from '../../components/DocumentActions';
+import { BusinessLineFilter } from '../../components/pickers';
 import type { OrderHeader, PurchaseOrder } from './types';
 
 export function Orders() {
   const { api, entity, can } = useSession();
+  const { businessLines } = useAccountingLookups();
   const [status, setStatus] = useState('');
+  const [line, setLine] = useState('');
   const [mode, setMode] = useState<{ kind: 'new' } | { kind: 'edit'; po: PurchaseOrder } | { kind: 'view'; id: string } | null>(null);
-  const list = useLoad(() => api.get<OrderHeader[]>(`/api/v1/purchasing/orders${qs({ entityId: entity!.id, status })}`), [entity!.id, status]);
+  const list = useLoad(() => api.get<OrderHeader[]>(`/api/v1/purchasing/orders${qs({ entityId: entity!.id, status, businessLineId: line })}`), [entity!.id, status, line]);
 
   const form = (po?: PurchaseOrder) => (
     <DocumentForm
@@ -29,7 +32,8 @@ export function Orders() {
       initial={po ? {
         partyId: po.header.supplierId, date: po.header.orderDate, secondDate: po.header.expectedDate ?? '',
         currency: po.header.currency, exchangeRate: String(po.header.exchangeRate), reference: po.header.reference ?? '',
-        notes: po.header.notes ?? '', lines: fromServerLines(po.lines),
+        notes: po.header.notes ?? '', businessLineId: po.header.businessLineId ?? '',
+        lines: fromServerLines(po.lines, po.header.businessLineId),
       } : undefined}
       onClose={() => setMode(po ? { kind: 'view', id: po.header.id } : null)}
       onSubmit={async (v, body) => {
@@ -46,6 +50,7 @@ export function Orders() {
   return (
     <>
       <PageHeader title={`Purchase orders · ${entity!.name}`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           {['DRAFT', 'APPROVED', 'CLOSED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s.toLowerCase()}</option>)}
@@ -58,11 +63,11 @@ export function Orders() {
       <ErrorText error={list.error} />
       {!list.data ? <Loading what="purchase orders" /> : list.data.length === 0 ? <Empty>No purchase orders yet.</Empty> : (
         <table className="clickable">
-          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Reference</th><th className="num">Total</th><th className="num">Billed</th><th>Status</th></tr></thead>
+          <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Business line</th><th>Reference</th><th className="num">Total</th><th className="num">Billed</th><th>Status</th></tr></thead>
           <tbody>
             {list.data.map((o) => (
               <tr key={o.id} onClick={() => setMode({ kind: 'view', id: o.id })}>
-                <td>{o.number}</td><td>{o.orderDate}</td><td>{o.supplierName}</td><td>{o.reference ?? ''}</td>
+                <td>{o.number}</td><td>{o.orderDate}</td><td>{o.supplierName}</td><td>{o.businessLineName ?? ''}</td><td>{o.reference ?? ''}</td>
                 <td className="num">{o.currency} {money(o.total)}</td>
                 <td className="num">{Number(o.billed) ? money(o.billed) : ''}</td>
                 <td><StatusTag status={o.status} /></td>
@@ -113,6 +118,7 @@ function OrderDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: 
             <div><span>Date</span>{h.orderDate}</div>
             {h.expectedDate && <div><span>Expected</span>{h.expectedDate}</div>}
             <div><span>Status</span><StatusTag status={h.status} /></div>
+            <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.approvedByName && <div><span>Approved by</span>{h.approvedByName}</div>}
             <div><span>Billed</span>{money(h.billed)} of {money(h.total)}</div>

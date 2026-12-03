@@ -14,6 +14,7 @@ import ke.nexusprism.erp.accounting.LedgerService.DraftLine;
 import ke.nexusprism.erp.accounting.Money;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
 import ke.nexusprism.erp.security.AuthenticatedUser;
@@ -57,7 +58,7 @@ public class SupplierPaymentService {
 
     public record PaymentInput(UUID entityId, UUID supplierId, LocalDate paymentDate, String currency,
             BigDecimal exchangeRate, String method, String reference, UUID bankAccountId, BigDecimal amount,
-            BigDecimal withheldVat, BigDecimal withheldTax, List<Allocation> allocations) {
+            BigDecimal withheldVat, BigDecimal withheldTax, UUID businessLineId, List<Allocation> allocations) {
     }
 
     public record Allocation(UUID billId, BigDecimal amount) {
@@ -96,6 +97,7 @@ public class SupplierPaymentService {
         BigDecimal allocated = Money.ZERO;
         BigDecimal payableCleared = Money.ZERO;
         var seen = new HashSet<UUID>();
+        var billLines = new ArrayList<UUID>();
         List<Allocation> allocations = new ArrayList<>();
         for (Allocation a : in.allocations()) {
             BigDecimal amount = Money.of(a.amount());
@@ -123,6 +125,7 @@ public class SupplierPaymentService {
             payableCleared = payableCleared.add(base);
             allocated = allocated.add(amount);
             allocations.add(new Allocation(inv.id(), amount));
+            billLines.add(inv.businessLineId());
             jdbc.sql("UPDATE supplier_bills SET amount_paid = amount_paid + :amount WHERE id = :id")
                     .param("amount", amount).param("id", inv.id()).update();
         }
@@ -147,14 +150,16 @@ public class SupplierPaymentService {
                     : DraftLine.debit(fxAccount, null, "Exchange loss", fx.negate()));
         }
 
+        UUID businessLine = in.businessLineId() != null ? BusinessLines.requireActive(jdbc, in.businessLineId())
+                : BusinessLines.common(billLines);
         var entry = ledger.post(new LedgerService.JournalDraft(in.entityId(), date, memo, "SUPPLIER_PAYMENT", id,
                 null, lines));
         jdbc.sql("""
                 INSERT INTO supplier_payments (id, tenant_id, legal_entity_id, number, supplier_id, payment_date,
                     currency, exchange_rate, method, reference, bank_account_id, amount, withheld_vat, withheld_tax,
-                    journal_entry_id, created_by)
+                    journal_entry_id, created_by, business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :supplier, :date, :currency, :rate, :method, :reference,
-                    :bank, :amount, :wVat, :wTax, :entry, :user)
+                    :bank, :amount, :wVat, :wTax, :entry, :user, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -172,6 +177,7 @@ public class SupplierPaymentService {
                 .param("wTax", wTax)
                 .param("entry", entry.id())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("businessLine", businessLine)
                 .update();
         for (Allocation a : allocations) {
             jdbc.sql("""
@@ -193,7 +199,8 @@ public class SupplierPaymentService {
     public record PaymentView(UUID id, UUID legalEntityId, String number, UUID supplierId, String supplierName,
             LocalDate paymentDate, String currency, BigDecimal exchangeRate, String method, String reference,
             UUID bankAccountId, String bankAccountName, BigDecimal amount, BigDecimal withheldVat,
-            BigDecimal withheldTax, UUID journalEntryId, OffsetDateTime createdAt) {
+            BigDecimal withheldTax, UUID journalEntryId, OffsetDateTime createdAt, UUID businessLineId,
+            String businessLineName) {
     }
 
     public record AllocationView(UUID billId, String billNumber, BigDecimal amount) {
@@ -205,15 +212,22 @@ public class SupplierPaymentService {
     static final String SELECT = """
             SELECT r.id, r.legal_entity_id, r.number, r.supplier_id, c.name AS supplier_name, r.payment_date,
                    r.currency, r.exchange_rate, r.method, r.reference, r.bank_account_id, a.name AS bank_account_name,
-                   r.amount, r.withheld_vat, r.withheld_tax, r.journal_entry_id, r.created_at
+                   r.amount, r.withheld_vat, r.withheld_tax, r.journal_entry_id, r.created_at,
+                   r.business_line_id, bl.name AS business_line_name
             FROM supplier_payments r
             JOIN suppliers c ON c.id = r.supplier_id
             JOIN accounts a ON a.id = r.bank_account_id
+            LEFT JOIN business_lines bl ON bl.id = r.business_line_id
             """;
 
-    public List<PaymentView> list(UUID entityId) {
-        return jdbc.sql(SELECT + " WHERE r.legal_entity_id = :entity ORDER BY r.payment_date DESC, r.number DESC LIMIT 500")
+    public List<PaymentView> list(UUID entityId, UUID businessLineId) {
+        return jdbc.sql(SELECT + """
+                 WHERE r.legal_entity_id = :entity
+                   AND (CAST(:businessLine AS uuid) IS NULL OR r.business_line_id = :businessLine)
+                 ORDER BY r.payment_date DESC, r.number DESC LIMIT 500
+                """)
                 .param("entity", entityId)
+                .param("businessLine", businessLineId)
                 .query(PaymentView.class)
                 .list();
     }

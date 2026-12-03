@@ -36,6 +36,21 @@ public final class DocumentMath {
     public record Totals(List<Line> lines, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total) {
     }
 
+    /**
+     * Gives lines without a business line the document's own, so the journal and the reports
+     * by business line follow the document. A line's own business line is kept.
+     */
+    public static List<LineInput> withBusinessLine(List<LineInput> inputs, UUID businessLineId) {
+        if (inputs == null || businessLineId == null) {
+            return inputs;
+        }
+        return inputs.stream()
+                .map(l -> l == null || l.businessLineId() != null ? l
+                        : new LineInput(l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
+                                l.discountPercent(), l.taxCode(), businessLineId, l.accountId()))
+                .toList();
+    }
+
     public static Totals calculate(List<LineInput> inputs) {
         if (inputs == null || inputs.isEmpty()) {
             throw unprocessable("A document needs at least one line");

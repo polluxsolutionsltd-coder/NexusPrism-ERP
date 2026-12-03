@@ -63,13 +63,13 @@ public class ReportController {
 
     /**
      * Income and expenses between two dates, split by business line. Amounts are positive
-     * for income earned and costs incurred.
+     * for income earned and costs incurred. With {@code businessLineId}, only that line's.
      */
     @GetMapping("/profit-and-loss")
     @PreAuthorize("hasAuthority('accounting.read')")
     @Transactional(readOnly = true)
     public ProfitAndLoss profitAndLoss(@RequestParam UUID entityId, @RequestParam LocalDate from,
-            @RequestParam LocalDate to) {
+            @RequestParam LocalDate to, @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         List<ProfitAndLossRow> rows = jdbc.sql("""
                 SELECT a.code AS account_code, a.name AS account_name, a.type,
@@ -81,12 +81,14 @@ public class ReportController {
                 LEFT JOIN business_lines b ON b.id = l.business_line_id
                 WHERE l.legal_entity_id = :entity AND a.type IN ('INCOME', 'EXPENSE')
                   AND e.entry_date BETWEEN :from AND :to
+                  AND (CAST(:businessLine AS uuid) IS NULL OR l.business_line_id = :businessLine)
                 GROUP BY a.code, a.name, a.type, b.code
                 ORDER BY a.code, business_line
                 """)
                 .param("entity", entityId)
                 .param("from", from)
                 .param("to", to)
+                .param("businessLine", businessLineId)
                 .query(ProfitAndLossRow.class)
                 .list();
         BigDecimal income = sum(rows, "INCOME");

@@ -12,6 +12,7 @@ import ke.nexusprism.erp.accounting.LedgerService;
 import ke.nexusprism.erp.accounting.LedgerService.DraftLine;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -51,7 +52,7 @@ public class SupplierBillService {
 
     public record BillInput(UUID entityId, UUID supplierId, String supplierInvoiceNumber, LocalDate billDate,
             LocalDate dueDate, String currency, BigDecimal exchangeRate, UUID purchaseOrderId, String notes,
-            List<LineInput> lines) {
+            UUID businessLineId, List<LineInput> lines) {
     }
 
     public UUID createDraft(BillInput in) {
@@ -73,9 +74,9 @@ public class SupplierBillService {
         jdbc.sql("""
                 INSERT INTO supplier_bills (id, tenant_id, legal_entity_id, number, supplier_id, supplier_invoice_number,
                     bill_date, due_date, currency, exchange_rate, purchase_order_id, notes, subtotal, tax_total, total,
-                    created_by, source_entity_id, source_invoice_id)
+                    created_by, source_entity_id, source_invoice_id, business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :supplier, :supplierNumber, :date, :due, :currency, :rate,
-                    :po, :notes, :subtotal, :tax, :total, :user, :sourceEntity, :sourceInvoice)
+                    :po, :notes, :subtotal, :tax, :total, :user, :sourceEntity, :sourceInvoice, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -95,6 +96,7 @@ public class SupplierBillService {
                 .param("user", AuthenticatedUser.userIdOrNull())
                 .param("sourceEntity", sourceEntityId)
                 .param("sourceInvoice", sourceInvoiceId)
+                .param("businessLine", v.businessLine())
                 .update();
         insertLines(id, in.entityId(), v.totals().lines());
         return id;
@@ -107,14 +109,16 @@ public class SupplierBillService {
         var supplier = SupplierController.find(jdbc, in.supplierId());
         var v = validate(new BillInput(current.legalEntityId(), in.supplierId(), in.supplierInvoiceNumber(),
                 in.billDate() != null ? in.billDate() : current.billDate(), in.dueDate(), in.currency(),
-                in.exchangeRate(), current.purchaseOrderId(), in.notes(), in.lines()), entity.baseCurrency(), supplier);
+                in.exchangeRate(), current.purchaseOrderId(), in.notes(), in.businessLineId(), in.lines()),
+                entity.baseCurrency(), supplier);
         jdbc.sql("""
                 UPDATE supplier_bills SET supplier_id = :supplier, supplier_invoice_number = :supplierNumber,
                        bill_date = :date, due_date = :due, currency = :currency, exchange_rate = :rate, notes = :notes,
-                       subtotal = :subtotal, tax_total = :tax, total = :total
+                       subtotal = :subtotal, tax_total = :tax, total = :total, business_line_id = :businessLine
                 WHERE id = :id
                 """)
                 .param("id", id)
+                .param("businessLine", v.businessLine())
                 .param("supplier", supplier.id())
                 .param("supplierNumber", in.supplierInvoiceNumber().trim())
                 .param("date", v.date())
@@ -214,7 +218,8 @@ public class SupplierBillService {
             BigDecimal exchangeRate, String status, UUID purchaseOrderId, String purchaseOrderNumber, String notes,
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid, BigDecimal balanceDue,
             UUID payableAccountId, UUID journalEntryId, OffsetDateTime postedAt, OffsetDateTime createdAt,
-            UUID sourceEntityId, UUID sourceInvoiceId, String sourceInvoiceNumber, BigDecimal amountCredited) {
+            UUID sourceEntityId, UUID sourceInvoiceId, String sourceInvoiceNumber, BigDecimal amountCredited,
+            UUID businessLineId, String businessLineName) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
@@ -231,11 +236,13 @@ public class SupplierBillService {
                    po.number AS purchase_order_number, b.notes, b.subtotal, b.tax_total, b.total, b.amount_paid,
                    CASE WHEN b.status = 'POSTED' THEN b.total - b.amount_paid - b.amount_credited ELSE 0 END AS balance_due,
                    b.payable_account_id, b.journal_entry_id, b.posted_at, b.created_at,
-                   b.source_entity_id, b.source_invoice_id, si.number AS source_invoice_number, b.amount_credited
+                   b.source_entity_id, b.source_invoice_id, si.number AS source_invoice_number, b.amount_credited,
+                   b.business_line_id, bl.name AS business_line_name
             FROM supplier_bills b
             JOIN suppliers s ON s.id = b.supplier_id
             LEFT JOIN purchase_orders po ON po.id = b.purchase_order_id
             LEFT JOIN sales_invoices si ON si.id = b.source_invoice_id
+            LEFT JOIN business_lines bl ON bl.id = b.business_line_id
             """;
 
     public Header header(UUID id, boolean forUpdate) {
@@ -268,7 +275,7 @@ public class SupplierBillService {
     // ------------------------------------------------------------------------------------
 
     private record Validated(LocalDate date, LocalDate due, String currency, BigDecimal rate,
-            DocumentMath.Totals totals) {
+            UUID businessLine, DocumentMath.Totals totals) {
     }
 
     private Validated validate(BillInput in, String baseCurrency, SupplierController.Supplier supplier) {
@@ -282,9 +289,10 @@ public class SupplierBillService {
         if (due.isBefore(date)) {
             throw unprocessable("The due date cannot be before the bill date");
         }
-        var totals = DocumentMath.calculate(in.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, in.businessLineId());
+        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(in.lines(), businessLine));
         checkAccounts(accounts, in.entityId(), totals);
-        return new Validated(date, due, currency, rate, totals);
+        return new Validated(date, due, currency, rate, businessLine, totals);
     }
 
     /** Purchase lines may go to an expense account, or an asset account for equipment and stock. */

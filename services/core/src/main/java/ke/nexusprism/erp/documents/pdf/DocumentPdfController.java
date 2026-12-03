@@ -92,6 +92,7 @@ public class DocumentPdfController {
         var fields = new ArrayList<Field>();
         fields.add(new Field("Date", date(h.quoteDate())));
         fields.add(new Field("Valid until", date(h.validUntil())));
+        fields.add(new Field("Business line", h.businessLineName()));
         fields.add(new Field("Reference", h.reference()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
         var lines = q.lines().stream()
@@ -125,6 +126,7 @@ public class DocumentPdfController {
         if (credit && h.originalInvoiceId() != null) {
             fields.add(new Field("Credits invoice", invoices.header(h.originalInvoiceId(), false).number()));
         }
+        fields.add(new Field("Business line", h.businessLineName()));
         fields.add(new Field("Reference", h.reference()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
 
@@ -163,6 +165,7 @@ public class DocumentPdfController {
         var entity = entities.require(r.legalEntityId());
         var fields = List.of(
                 new Field("Date", date(r.receiptDate())),
+                new Field("Business line", r.businessLineName()),
                 new Field("Method", label(r.method())),
                 new Field("Reference", r.reference()),
                 new Field("Received into", r.bankAccountName()),
@@ -198,6 +201,7 @@ public class DocumentPdfController {
         var fields = new ArrayList<Field>();
         fields.add(new Field("Order date", date(h.orderDate())));
         fields.add(new Field("Expected by", date(h.expectedDate())));
+        fields.add(new Field("Business line", h.businessLineName()));
         fields.add(new Field("Reference", h.reference()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
         if (h.approvedByName() != null) {
@@ -232,6 +236,7 @@ public class DocumentPdfController {
         fields.add(new Field("Bill date", date(h.billDate())));
         fields.add(new Field("Due date", date(h.dueDate())));
         fields.add(new Field("Purchase order", h.purchaseOrderNumber()));
+        fields.add(new Field("Business line", h.businessLineName()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
         var lines = bill.lines().stream()
                 .map(l -> line(l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
@@ -267,6 +272,7 @@ public class DocumentPdfController {
         var entity = entities.require(p.legalEntityId());
         var fields = List.of(
                 new Field("Date", date(p.paymentDate())),
+                new Field("Business line", p.businessLineName()),
                 new Field("Method", label(p.method())),
                 new Field("Reference", p.reference()),
                 new Field("Paid from", p.bankAccountName()),

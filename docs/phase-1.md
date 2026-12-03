@@ -222,3 +222,50 @@ it; anyone signed in can see the logo.
   have them in each row.
 - PDFs use the built-in PDF fonts and embed the stored JPEG as it is, so a document takes a
   few hundred kilobytes of memory to produce, which suits the 512 MB free tier.
+
+## Business lines on documents
+
+Quotations, invoices, credit notes, receipts, purchase orders, bills and payments each name
+the business line they belong to (migration V8). The business line is printed on the PDF
+beside the dates. Document lines without their own business line take the document's, so
+journal lines, and with them the profit and loss, follow the document; a line can still be
+given a different business line, such as a support line on a software invoice.
+
+- Receipts and payments take the business line of the invoices or bills they settle when
+  those share one, unless another is chosen.
+- Lists of every document, receivables and payables ageing, and the profit and loss filter
+  by business line (`businessLineId`).
+- Business lines can be renamed or switched off under Accounting > Settings
+  (`PUT /api/v1/accounting/business-lines/{id}`). A switched-off line cannot be chosen.
+- Documents that existed before V8 take a business line where all their lines shared one.
+
+## Commissions
+
+People or firms who bring business to the group are **commission agents**. Each agent is
+paid through a supplier record, so commission goes through an ordinary supplier bill and
+payment, with withholding tax and a payment voucher.
+
+An **agreement** says what an agent earns on one customer's invoices from one company:
+
+| Setting | Choices |
+|---|---|
+| Basis | A percentage of the invoice before VAT, or a fixed amount per invoice (base currency) |
+| Business line | Only invoice lines of one business line count, or all of them |
+| Term | `RECURRING`: every invoice while the agreement runs, for as long as the business continues. `ONE_OFF`: once, on a named invoice, on the invoice made from a named quotation, or on the next invoice |
+| Due | `INVOICE`: once the invoice is posted. `PAYMENT`: as the customer pays it |
+
+When an invoice is posted, each matching agreement records a commission. What is due is
+worked out from the invoice as it stands: a credit note reduces the commission in
+proportion, and for agreements due on payment only the share the customer has paid is due.
+Invoices already posted inside a new agreement's dates earn commission when it is created.
+Ending an agreement stops commission on invoices dated after its end date.
+
+**Paying out** (`POST /api/v1/commissions/payouts`) puts everything due to an agent on one
+draft bill from the agent, one line per invoice, charged to account 6320 *Commissions paid*
+with each commission's business line. The bill is posted and paid under Purchasing.
+Cancelling the draft releases the commission to be billed again.
+
+Commission is internal: it shows on the invoice and quotation screens for people with
+`commissions.read`, and never on the customer's PDF. Admins get `commissions.read` and
+`commissions.manage`; read-only users get neither. Users must sign in again to pick up the
+new permissions.

@@ -131,7 +131,7 @@ public class IntercompanyService {
         UUID billId = bills.createDraft(new BillInput(buyerId, supplierId, inv.number(), inv.invoiceDate(),
                 inv.dueDate(), inv.currency(), rate, null,
                 "Created from " + seller.name() + " invoice " + inv.number()
-                        + ". Check the expense accounts, then post.", lines),
+                        + ". Check the expense accounts, then post.", inv.businessLineId(), lines),
                 seller.id(), inv.id());
         audit.record(AuthenticatedUser.userIdOrNull(), "INTERCOMPANY_BILL_CREATED", "supplier_bill", billId,
                 Map.of("invoice", inv.number(), "seller", seller.code(), "buyer", buyer.code()));

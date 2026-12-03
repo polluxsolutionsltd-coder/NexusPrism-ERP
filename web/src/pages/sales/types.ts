@@ -49,6 +49,8 @@ export interface InvoiceHeader {
   amountCredited: number;
   balanceDue: number;
   journalEntryId: string | null;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
 
 export interface Invoice {
@@ -58,6 +60,7 @@ export interface Invoice {
 
 export interface QuotationHeader {
   id: string;
+  legalEntityId: string;
   number: string;
   customerId: string;
   customerName: string;
@@ -72,6 +75,8 @@ export interface QuotationHeader {
   taxTotal: number;
   total: number;
   invoiceId: string | null;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
 
 export interface Quotation {
@@ -91,6 +96,8 @@ export interface ReceiptView {
   amount: number;
   withheldVat: number;
   withheldTax: number;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
 
 export interface AgingRow {

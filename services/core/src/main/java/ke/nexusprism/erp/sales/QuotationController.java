@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.documents.BusinessLines;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -58,24 +59,28 @@ public class QuotationController {
     private static final String HEADER_SQL = """
             SELECT q.id, q.legal_entity_id, q.number, q.customer_id, c.name AS customer_name, q.quote_date,
                    q.valid_until, q.currency, q.exchange_rate, q.status, q.reference, q.notes, q.subtotal,
-                   q.tax_total, q.total,
+                   q.tax_total, q.total, q.business_line_id, b.name AS business_line_name,
                    (SELECT i.id FROM sales_invoices i WHERE i.quotation_id = q.id AND i.status <> 'CANCELLED'
                     ORDER BY i.created_at DESC LIMIT 1) AS invoice_id,
                    q.created_at
             FROM quotations q JOIN customers c ON c.id = q.customer_id
+            LEFT JOIN business_lines b ON b.id = q.business_line_id
             """;
 
     @GetMapping
     @PreAuthorize("hasAuthority('sales.read')")
     @Transactional(readOnly = true)
-    public List<Header> list(@RequestParam UUID entityId, @RequestParam(required = false) String status) {
+    public List<Header> list(@RequestParam UUID entityId, @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return jdbc.sql(HEADER_SQL + """
                  WHERE q.legal_entity_id = :entity AND (CAST(:status AS text) IS NULL OR q.status = :status)
+                   AND (CAST(:businessLine AS uuid) IS NULL OR q.business_line_id = :businessLine)
                  ORDER BY q.quote_date DESC, q.number DESC LIMIT 500
                 """)
                 .param("entity", entityId)
                 .param("status", status)
+                .param("businessLine", businessLineId)
                 .query(Header.class)
                 .list();
     }
@@ -110,14 +115,15 @@ public class QuotationController {
         LocalDate date = request.quoteDate() != null ? request.quoteDate() : LocalDate.now();
         String currency = currency(request.currency(), customer.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
-        var totals = DocumentMath.calculate(request.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
+        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
         UUID id = UUID.randomUUID();
         String number = sequences.next(entity.id(), "QUO");
         jdbc.sql("""
                 INSERT INTO quotations (id, tenant_id, legal_entity_id, number, customer_id, quote_date, valid_until,
-                    currency, exchange_rate, reference, notes, subtotal, tax_total, total, created_by)
+                    currency, exchange_rate, reference, notes, subtotal, tax_total, total, created_by, business_line_id)
                 VALUES (:id, :tenant, :entity, :number, :customer, :date, :valid, :currency, :rate, :reference,
-                    :notes, :subtotal, :tax, :total, :user)
+                    :notes, :subtotal, :tax, :total, :user, :businessLine)
                 """)
                 .param("id", id)
                 .param("tenant", TenantContext.require())
@@ -134,6 +140,7 @@ public class QuotationController {
                 .param("tax", totals.taxTotal())
                 .param("total", totals.total())
                 .param("user", AuthenticatedUser.userIdOrNull())
+                .param("businessLine", businessLine)
                 .update();
         insertLines(id, totals);
         audit.record(AuthenticatedUser.userId(), "QUOTATION_CREATED", "quotation", id,
@@ -154,12 +161,13 @@ public class QuotationController {
         var customer = CustomerController.find(jdbc, request.customerId());
         String currency = currency(request.currency(), customer.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
-        var totals = DocumentMath.calculate(request.lines());
+        UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
+        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
         LocalDate date = request.quoteDate() != null ? request.quoteDate() : current.quoteDate();
         jdbc.sql("""
                 UPDATE quotations SET customer_id = :customer, quote_date = :date, valid_until = :valid,
                        currency = :currency, exchange_rate = :rate, reference = :reference, notes = :notes,
-                       subtotal = :subtotal, tax_total = :tax, total = :total
+                       subtotal = :subtotal, tax_total = :tax, total = :total, business_line_id = :businessLine
                 WHERE id = :id
                 """)
                 .param("id", id)
@@ -173,6 +181,7 @@ public class QuotationController {
                 .param("subtotal", totals.subtotal())
                 .param("tax", totals.taxTotal())
                 .param("total", totals.total())
+                .param("businessLine", businessLine)
                 .update();
         jdbc.sql("DELETE FROM quotation_lines WHERE quotation_id = :id").param("id", id).update();
         insertLines(id, totals);
@@ -215,7 +224,8 @@ public class QuotationController {
                         l.discountPercent(), l.taxCode(), l.businessLineId(), null))
                 .toList();
         UUID invoiceId = invoices.createDraft(new SalesInvoiceService.InvoiceInput(h.legalEntityId(), h.customerId(),
-                LocalDate.now(), null, h.currency(), h.exchangeRate(), h.reference(), h.notes(), lines),
+                LocalDate.now(), null, h.currency(), h.exchangeRate(), h.reference(), h.notes(), h.businessLineId(),
+                lines),
                 "INVOICE", null, id);
         jdbc.sql("UPDATE quotations SET status = 'ACCEPTED' WHERE id = :id AND status <> 'ACCEPTED'")
                 .param("id", id).update();
@@ -254,7 +264,7 @@ public class QuotationController {
 
     public record QuotationRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate quoteDate,
             LocalDate validUntil, String currency, BigDecimal exchangeRate, String reference, String notes,
-            @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines) {
     }
 
     public record StatusChange(@NotNull @Pattern(regexp = "DRAFT|SENT|ACCEPTED|DECLINED") String status) {
@@ -263,7 +273,7 @@ public class QuotationController {
     public record Header(UUID id, UUID legalEntityId, String number, UUID customerId, String customerName,
             LocalDate quoteDate, LocalDate validUntil, String currency, BigDecimal exchangeRate, String status,
             String reference, String notes, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
-            UUID invoiceId, OffsetDateTime createdAt) {
+            UUID businessLineId, String businessLineName, UUID invoiceId, OffsetDateTime createdAt) {
     }
 
     public record Line(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,

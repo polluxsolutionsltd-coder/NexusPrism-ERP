@@ -8,13 +8,17 @@ import { LinesTable, fromServerLines } from '../../components/LineEditor';
 import { useAccountingLookups } from '../accounting/lookups';
 import { DocumentForm } from './DocumentForm';
 import { DocumentActions } from '../../components/DocumentActions';
+import { BusinessLineFilter } from '../../components/pickers';
+import { DocumentCommissions } from '../commissions/DocumentCommissions';
 import type { Quotation, QuotationHeader } from './types';
 
 export function Quotations() {
   const { api, entity, can } = useSession();
+  const { businessLines } = useAccountingLookups();
   const [status, setStatus] = useState('');
+  const [line, setLine] = useState('');
   const [mode, setMode] = useState<{ kind: 'new' } | { kind: 'edit'; q: Quotation } | { kind: 'view'; id: string } | null>(null);
-  const list = useLoad(() => api.get<QuotationHeader[]>(`/api/v1/sales/quotations${qs({ entityId: entity!.id, status })}`), [entity!.id, status]);
+  const list = useLoad(() => api.get<QuotationHeader[]>(`/api/v1/sales/quotations${qs({ entityId: entity!.id, status, businessLineId: line })}`), [entity!.id, status, line]);
 
   const form = (q?: Quotation) => (
     <DocumentForm
@@ -27,7 +31,7 @@ export function Quotations() {
       initial={q ? {
         partyId: q.header.customerId, date: q.header.quoteDate, secondDate: q.header.validUntil, currency: q.header.currency,
         exchangeRate: String(q.header.exchangeRate), reference: q.header.reference ?? '', notes: q.header.notes ?? '',
-        lines: fromServerLines(q.lines),
+        businessLineId: q.header.businessLineId ?? '', lines: fromServerLines(q.lines, q.header.businessLineId),
       } : { secondDate: addDays(today(), 30) }}
       onClose={() => setMode(q ? { kind: 'view', id: q.header.id } : null)}
       onSubmit={async (v, body) => {
@@ -44,6 +48,7 @@ export function Quotations() {
   return (
     <>
       <PageHeader title={`Quotations · ${entity!.name}`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           {['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'INVOICED'].map((s) => <option key={s} value={s}>{s.toLowerCase()}</option>)}
@@ -58,11 +63,11 @@ export function Quotations() {
       <ErrorText error={list.error} />
       {!list.data ? <Loading what="quotations" /> : list.data.length === 0 ? <Empty>No quotations yet.</Empty> : (
         <table className="clickable">
-          <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Valid until</th><th className="num">Total</th><th>Status</th></tr></thead>
+          <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Business line</th><th>Valid until</th><th className="num">Total</th><th>Status</th></tr></thead>
           <tbody>
             {list.data.map((q) => (
               <tr key={q.id} onClick={() => setMode({ kind: 'view', id: q.id })}>
-                <td>{q.number}</td><td>{q.quoteDate}</td><td>{q.customerName}</td><td>{q.validUntil}</td>
+                <td>{q.number}</td><td>{q.quoteDate}</td><td>{q.customerName}</td><td>{q.businessLineName ?? ''}</td><td>{q.validUntil}</td>
                 <td className="num">{q.currency} {money(q.total)}</td><td><StatusTag status={q.status} /></td>
               </tr>
             ))}
@@ -102,12 +107,14 @@ function QuotationDetail({ id, onClose, onEdit, onChanged }: { id: string; onClo
             <div><span>Customer</span>{h.customerName}</div>
             <div><span>Date</span>{h.quoteDate}</div>
             <div><span>Valid until</span>{h.validUntil}</div>
+            <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
             <div><span>Status</span><StatusTag status={h.status} /></div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.invoiceId && <div><span>Invoice</span><a href="#/sales/invoices">see Invoices</a></div>}
           </div>
           <LinesTable lines={q.data.lines} currency={h.currency} subtotal={h.subtotal} taxTotal={h.taxTotal} total={h.total} businessLines={businessLines.data ?? []} />
           {h.notes && <p className="inline-note">{h.notes}</p>}
+          <DocumentCommissions entityId={h.legalEntityId} customerId={h.customerId} quotationId={h.id} />
           {can('sales.manage') && h.status !== 'INVOICED' && (
             <div className="form-actions">
               {editable && <button className="secondary" onClick={() => onEdit(q.data!)}>Edit</button>}

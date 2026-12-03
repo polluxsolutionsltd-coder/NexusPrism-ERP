@@ -134,6 +134,8 @@ tfoot td { border-top: 2px solid var(--np-border); }
 tr.inactive td { color: var(--np-muted); }
 tr.group-row td { font-weight: 700; color: var(--np-violet-dark); background: #faf8ff; }
 tr.subtotal td { font-weight: 600; }
+ul.plain { margin: 0.25rem 0; padding-left: 1.1rem; }
+ul.plain li { margin: 0.2rem 0; }
 .group-title { margin: 1.25rem 0 0.4rem; font-size: 0.95rem; color: var(--np-muted); }
 .scroll-x { overflow-x: auto; }
 

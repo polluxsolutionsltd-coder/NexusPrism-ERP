@@ -3,7 +3,7 @@ import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { firstOfMonth, money, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Tabs } from '../../components/ui';
-import { AccountSelect } from '../../components/pickers';
+import { AccountSelect, BusinessLineFilter } from '../../components/pickers';
 import { useAccountingLookups } from './lookups';
 
 interface TrialBalance {
@@ -73,7 +73,12 @@ function ProfitAndLossReport() {
   const { api, entity } = useSession();
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
-  const pnl = useLoad(() => api.get<ProfitAndLoss>(`/api/v1/accounting/reports/profit-and-loss?entityId=${entity!.id}&from=${from}&to=${to}`), [entity!.id, from, to]);
+  const [line, setLine] = useState('');
+  const { businessLines } = useAccountingLookups();
+  const pnl = useLoad(
+    () => api.get<ProfitAndLoss>(`/api/v1/accounting/reports/profit-and-loss?entityId=${entity!.id}&from=${from}&to=${to}${line ? `&businessLineId=${line}` : ''}`),
+    [entity!.id, from, to, line],
+  );
 
   const data = pnl.data;
   const lines = data ? [...new Set(data.rows.map((r) => r.businessLine))].sort() : [];
@@ -85,6 +90,7 @@ function ProfitAndLossReport() {
   return (
     <>
       <PageHeader title={`Profit and loss by business line · ${entity!.name}`}>
+        <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
         <label className="inline">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="inline">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </PageHeader>

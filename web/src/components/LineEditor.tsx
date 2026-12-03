@@ -71,6 +71,8 @@ export function toRequestLines(lines: LineDraft[]) {
 /** Converts lines returned by the API back into editable drafts. */
 export function fromServerLines(
   lines: { itemCode: string | null; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; incomeAccountId?: string | null; expenseAccountId?: string | null }[],
+  /** The document's own business line: lines that only inherited it are shown as "same as document". */
+  documentBusinessLineId?: string | null,
 ): LineDraft[] {
   return lines.map((l) => ({
     itemCode: l.itemCode ?? '',
@@ -79,7 +81,7 @@ export function fromServerLines(
     unitPrice: String(Number(l.unitPrice)),
     discountPercent: Number(l.discountPercent) ? String(Number(l.discountPercent)) : '',
     taxCode: l.taxCode,
-    businessLineId: l.businessLineId ?? '',
+    businessLineId: l.businessLineId && l.businessLineId !== documentBusinessLineId ? l.businessLineId : '',
     accountId: l.incomeAccountId ?? l.expenseAccountId ?? '',
   }));
 }
@@ -96,10 +98,13 @@ export function LineEditor({
   accountLabel,
   accountFilter,
   currency,
+  lineBusinessLineLabel = 'No business line',
 }: {
   lines: LineDraft[];
   onChange: (lines: LineDraft[]) => void;
   businessLines: BusinessLine[];
+  /** What an empty business line on a line means, such as "Same as document". */
+  lineBusinessLineLabel?: string;
   accounts?: Account[];
   accountLabel?: string;
   accountFilter?: (a: Account) => boolean;
@@ -135,7 +140,7 @@ export function LineEditor({
                   {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
                 </select>
               </td>
-              <td><BusinessLineSelect lines={businessLines} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} /></td>
+              <td><BusinessLineSelect lines={businessLines} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} emptyLabel={lineBusinessLineLabel} /></td>
               {accounts && (
                 <td><AccountSelect accounts={accounts} filter={accountFilter} value={l.accountId} onChange={(v) => update(i, { accountId: v })} /></td>
               )}

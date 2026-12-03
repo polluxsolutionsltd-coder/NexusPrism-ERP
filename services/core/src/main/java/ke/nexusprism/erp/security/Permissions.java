@@ -41,6 +41,11 @@ public final class Permissions {
     /** Post bills and record supplier payments. */
     public static final String PURCHASING_POST = "purchasing.post";
 
+    /** View commission agents, agreements and the commission they have earned. */
+    public static final String COMMISSIONS_READ = "commissions.read";
+    /** Maintain agents and agreements, and put commission due on a bill. */
+    public static final String COMMISSIONS_MANAGE = "commissions.manage";
+
     /** Configure the KRA eTIMS connection. */
     public static final String ETIMS_MANAGE = "etims.manage";
 
@@ -49,6 +54,7 @@ public final class Permissions {
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
+            COMMISSIONS_READ, COMMISSIONS_MANAGE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(

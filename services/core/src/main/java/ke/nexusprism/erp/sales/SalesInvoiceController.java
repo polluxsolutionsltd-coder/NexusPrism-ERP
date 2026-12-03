@@ -53,12 +53,14 @@ public class SalesInvoiceController {
     public List<SalesInvoiceService.Header> list(@RequestParam UUID entityId,
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "false") boolean openOnly) {
+            @RequestParam(defaultValue = "false") boolean openOnly,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return jdbc.sql(SalesInvoiceService.HEADER_SQL + """
                  WHERE i.legal_entity_id = :entity
                    AND (CAST(:customer AS uuid) IS NULL OR i.customer_id = :customer)
                    AND (CAST(:status AS text) IS NULL OR i.status = :status)
+                   AND (CAST(:businessLine AS uuid) IS NULL OR i.business_line_id = :businessLine)
                    AND (NOT :openOnly OR (i.kind = 'INVOICE' AND i.status = 'POSTED'
                                           AND i.total > i.amount_paid + i.amount_credited))
                  ORDER BY i.invoice_date DESC, i.created_at DESC
@@ -68,6 +70,7 @@ public class SalesInvoiceController {
                 .param("customer", customerId)
                 .param("status", status)
                 .param("openOnly", openOnly)
+                .param("businessLine", businessLineId)
                 .query(SalesInvoiceService.Header.class)
                 .list();
     }
@@ -126,9 +129,10 @@ public class SalesInvoiceController {
     @GetMapping("/receipts")
     @PreAuthorize("hasAuthority('sales.read')")
     @Transactional(readOnly = true)
-    public List<ReceiptService.ReceiptView> receipts(@RequestParam UUID entityId) {
+    public List<ReceiptService.ReceiptView> receipts(@RequestParam UUID entityId,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
-        return receipts.list(entityId);
+        return receipts.list(entityId, businessLineId);
     }
 
     @GetMapping("/receipts/{id}")
@@ -146,7 +150,7 @@ public class SalesInvoiceController {
         return receipts.get(receipts.record(new ReceiptService.ReceiptInput(request.entityId(), request.customerId(),
                 request.receiptDate(), request.currency(), request.exchangeRate(), request.method(),
                 request.reference(), request.bankAccountId(), request.amount(), request.withheldVat(),
-                request.withheldTax(), request.allocations())));
+                request.withheldTax(), request.businessLineId(), request.allocations())));
     }
 
     // ---- receivables ageing ----------------------------------------------------------------
@@ -155,15 +159,16 @@ public class SalesInvoiceController {
     @GetMapping("/reports/ar-aging")
     @PreAuthorize("hasAuthority('sales.read')")
     @Transactional(readOnly = true)
-    public List<AgingRow> aging(@RequestParam UUID entityId, @RequestParam(required = false) LocalDate asOf) {
+    public List<AgingRow> aging(@RequestParam UUID entityId, @RequestParam(required = false) LocalDate asOf,
+            @RequestParam(required = false) UUID businessLineId) {
         entities.require(entityId);
         return agingRows(jdbc, "sales_invoices", "customer_id", "customers", "invoice_date",
-                "AND d.kind = 'INVOICE'", entityId, asOf);
+                "AND d.kind = 'INVOICE'", entityId, asOf, businessLineId);
     }
 
     /** Shared by receivables and payables ageing. Balances are converted at each document's rate. */
     public static List<AgingRow> agingRows(JdbcClient jdbc, String table, String partyColumn, String partyTable,
-            String dateColumn, String extraFilter, UUID entityId, LocalDate asOf) {
+            String dateColumn, String extraFilter, UUID entityId, LocalDate asOf, UUID businessLineId) {
         return jdbc.sql("""
                 WITH open_docs AS (
                     SELECT d.%2$s AS party_id,
@@ -172,6 +177,7 @@ public class SalesInvoiceController {
                     FROM %1$s d
                     WHERE d.legal_entity_id = :entity AND d.status = 'POSTED' AND d.%4$s <= :asOf %5$s
                       AND d.total > d.amount_paid + d.amount_credited
+                      AND (CAST(:businessLine AS uuid) IS NULL OR d.business_line_id = :businessLine)
                 )
                 SELECT p.id AS party_id, p.name AS party_name,
                        sum(balance) FILTER (WHERE days_overdue <= 0) AS current_amount,
@@ -186,6 +192,7 @@ public class SalesInvoiceController {
                 """.formatted(table, partyColumn, partyTable, dateColumn, extraFilter))
                 .param("entity", entityId)
                 .param("asOf", asOf != null ? asOf : LocalDate.now())
+                .param("businessLine", businessLineId)
                 .query((rs, n) -> new AgingRow(rs.getObject("party_id", UUID.class), rs.getString("party_name"),
                         nz(rs.getBigDecimal("current_amount")), nz(rs.getBigDecimal("days_1_to_30")),
                         nz(rs.getBigDecimal("days_31_to_60")), nz(rs.getBigDecimal("days_61_to_90")),
@@ -201,11 +208,11 @@ public class SalesInvoiceController {
 
     public record InvoiceRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate invoiceDate,
             LocalDate dueDate, String currency, BigDecimal exchangeRate, String reference, String notes,
-            @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines) {
 
         SalesInvoiceService.InvoiceInput toInput() {
             return new SalesInvoiceService.InvoiceInput(entityId, customerId, invoiceDate, dueDate, currency,
-                    exchangeRate, reference, notes, lines);
+                    exchangeRate, reference, notes, businessLineId, lines);
         }
     }
 
@@ -214,7 +221,7 @@ public class SalesInvoiceController {
 
     public record ReceiptRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate receiptDate,
             String currency, BigDecimal exchangeRate, String method, String reference, @NotNull UUID bankAccountId,
-            @NotNull BigDecimal amount, BigDecimal withheldVat, BigDecimal withheldTax,
+            @NotNull BigDecimal amount, BigDecimal withheldVat, BigDecimal withheldTax, UUID businessLineId,
             @NotEmpty List<ReceiptService.Allocation> allocations) {
     }
 

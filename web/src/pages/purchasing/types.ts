@@ -39,6 +39,8 @@ export interface BillHeader {
   balanceDue: number;
   sourceInvoiceId: string | null;
   sourceInvoiceNumber: string | null;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
 
 export interface Bill {
@@ -64,6 +66,8 @@ export interface OrderHeader {
   billed: number;
   approvedByName: string | null;
   approvedAt: string | null;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
 
 export interface PurchaseOrder {
@@ -83,4 +87,6 @@ export interface PaymentView {
   amount: number;
   withheldVat: number;
   withheldTax: number;
+  businessLineId: string | null;
+  businessLineName: string | null;
 }
