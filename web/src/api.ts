@@ -79,6 +79,9 @@ export function client(token: string) {
     /** Uploads a file as the raw request body, e.g. a logo image. */
     putFile: <T>(path: string, file: Blob) =>
       request<T>(path, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } }, token),
+    /** Sends a file as the raw request body; details go in the query string. */
+    postFile: <T>(path: string, file: Blob) =>
+      request<T>(path, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }, token),
     /** Downloads a binary response such as a PDF or an image. */
     blob: async (path: string) => (await send(path, {}, token)).blob(),
   };

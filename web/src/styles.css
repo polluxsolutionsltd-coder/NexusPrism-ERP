@@ -242,3 +242,13 @@ p.pre { white-space: pre-wrap; margin: 0.25rem 0 0.75rem; }
 label.check input { width: auto; flex: none; }
 .detail-grid div span.load { display: inline-flex; font-size: inherit; color: inherit; }
 .detail-grid div span.load-bar { display: inline-block; }
+
+/* Files kept on projects, tenders, customers and suppliers */
+.attachments { margin: 0.5rem 0 1.5rem; }
+.file-stage { border-left: 3px solid var(--np-violet-soft); padding: 0.1rem 0 0.4rem 0.8rem; margin: 0.75rem 0; }
+.file-stage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.file-stage-head h4 { margin: 0.3rem 0; }
+.file-stage-head h4 .tag { margin-left: 0.5rem; }
+.file-none { margin: 0.2rem 0; font-size: 0.85rem; }
+.file-actions { white-space: nowrap; }
+.file-actions .link { margin-right: 0.6rem; }

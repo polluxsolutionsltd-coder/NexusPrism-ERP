@@ -8,6 +8,7 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { useAccountingLookups } from '../accounting/lookups';
 import type { QuotationHeader } from '../sales/types';
+import { Attachments } from '../../components/Attachments';
 import { CustomerSelect, History, StageSteps, nulls, useCustomers } from './shared';
 import {
   TENDER_REASONS, TENDER_RESULTS, TENDER_STAGES, label,
@@ -155,6 +156,10 @@ function TenderView({ id }: { id: string }) {
           </div>
         </Panel>
       )}
+      <h3>Files</h3>
+      <Attachments recordType="TENDER" recordId={t.id} manage={manage} stages={TENDER_STAGES}
+        path={TENDER_STAGES.slice(0, TENDER_STAGES.findIndex(([k]) => k === t.stage) + 1).map(([k]) => k)} currentStage={t.stage}
+        intro="The tender document, clarifications, our technical and financial bid, bid security and other files." />
       {manage && <NoteBox onAdd={(n) => act('notes', { note: n })} />}
       <h3>History</h3>
       <History events={detail.data.events} stages={TENDER_STAGES} statuses={OPEN_STATUSES} />

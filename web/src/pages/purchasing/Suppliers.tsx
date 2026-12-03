@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { money } from '../../format';
+import { Attachments } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import type { Supplier } from './types';
 
@@ -63,6 +64,13 @@ export function Suppliers() {
             <ErrorText error={error} />
             <div className="form-actions"><button type="submit">Save supplier</button></div>
           </form>
+          {editing !== 'new' && (
+            <>
+              <h4>Files</h4>
+              <Attachments recordType="SUPPLIER" recordId={(editing as Supplier).id} manage
+                intro="Contracts, framework agreements, registration documents and other files." />
+            </>
+          )}
         </Panel>
       )}
       <ErrorText error={list.error} />
