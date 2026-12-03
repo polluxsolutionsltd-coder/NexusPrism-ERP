@@ -51,3 +51,47 @@ the item's when there is no project.
 | `inventory.adjust` | Stock count adjustments, which change stock value outright |
 
 Administrators get all three; viewers get read.
+
+## Project delivery
+
+Each project now has tabs for its **bill of quantities**, **requisitions**, **timesheets** and
+**job costing**. The Tenders & Projects section also lists requisitions and timesheets across
+all projects, and keeps the **staff and rates** list.
+
+**Bill of quantities.** Lines are grouped under sections and are materials, labour,
+subcontract, equipment hire or other. Each has a quantity, a unit cost and a unit price, so the
+BOQ is both the budget and the selling price. Material lines can name a stock item, which lets
+requisitions and job costing follow them. A line with stock issued or hours booked against it
+cannot be removed.
+
+**Requisitions.** A site asks a store or van for materials for a project, optionally against
+BOQ lines ("Fill from BOQ" requests whatever is still outstanding). A manager with
+`projects.approve` approves or rejects it with a reason. The store (`inventory.manage`) then
+issues against it, in one go or in parts. Each issue is an ordinary stock issue to the project
+with the requisition number as its reference. A part-issued requisition can be closed short.
+
+**Staff and timesheets.** Staff belong to a company and carry an hourly cost rate and charge
+rate. A staff record can be tied to a sign-in, so that person can record their own hours with
+`timesheets.record`. Project managers can record anyone's hours. A person cannot book more
+than 24 hours on one day. Hours are submitted, then approved or rejected (with a reason) by
+someone with `projects.approve`. Approved hours are costed at the cost rate in force when they
+were recorded. Timesheets do not post to the ledger: salaries are posted by payroll, and
+timesheets share that cost across projects for job costing.
+
+**Job costing.** A project's cost is now:
+
+| Source | What counts |
+| --- | --- |
+| Materials | Stock issued to the project, less returns, at average cost |
+| Purchases | Posted supplier bills on the project, before VAT, leaving out stock-item lines (they count when issued) |
+| Labour | Approved hours at each person's cost rate |
+
+The job costing tab compares this with the BOQ budget by kind, item by item for materials and
+person by person for labour. It also shows invoiced revenue, the margin so far and hours still
+awaiting approval. The project list and the project overview use the same cost figure, which
+used to be posted bills only.
+
+| Permission | Allows |
+| --- | --- |
+| `projects.approve` | Approve or reject requisitions and timesheets |
+| `timesheets.record` | Record one's own hours |

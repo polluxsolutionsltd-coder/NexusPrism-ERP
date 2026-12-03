@@ -50,6 +50,10 @@ public final class Permissions {
     public static final String PROJECTS_READ = "projects.read";
     /** Record tenders and projects, move them through their stages and link documents. */
     public static final String PROJECTS_MANAGE = "projects.manage";
+    /** Approve material requisitions and timesheets. */
+    public static final String PROJECTS_APPROVE = "projects.approve";
+    /** Record hours worked on projects. */
+    public static final String TIMESHEETS_RECORD = "timesheets.record";
 
     /** Configure the KRA eTIMS connection. */
     public static final String ETIMS_MANAGE = "etims.manage";
@@ -67,7 +71,7 @@ public final class Permissions {
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
-            PROJECTS_READ, PROJECTS_MANAGE,
+            PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
             ETIMS_MANAGE);
 

@@ -208,3 +208,5 @@ code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0
 .stage-steps li.pickable:hover { outline: 2px solid var(--np-violet); }
 .row-actions button + button { margin-left: 0.75rem; }
 .tag.tone-warn { background: #fff4e0; color: #9a5b00; }
+tr.group-row th { text-align: left; font-weight: 700; color: var(--np-violet-dark); background: #faf8ff; }
+.nowrap { white-space: nowrap; }

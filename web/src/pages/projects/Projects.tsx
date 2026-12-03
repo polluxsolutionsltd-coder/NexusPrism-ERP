@@ -1,10 +1,14 @@
 import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
-import { useLoad } from '../../hooks';
+import { useLoad, useRoute } from '../../hooks';
 import { qs } from '../../api';
 import { money, today } from '../../format';
-import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
+import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag, Tabs } from '../../components/ui';
+import { Boq } from './Boq';
+import { Costing } from './Costing';
+import { Requisitions } from './Requisitions';
+import { Timesheets } from './Timesheets';
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { DocumentActions } from '../../components/DocumentActions';
 import { useAccountingLookups } from '../accounting/lookups';
@@ -86,8 +90,18 @@ function ProjectList() {
   );
 }
 
+const PROJECT_TABS: [string, string][] = [
+  ['overview', 'Overview'],
+  ['boq', 'Bill of quantities'],
+  ['requisitions', 'Requisitions'],
+  ['timesheets', 'Timesheets'],
+  ['costing', 'Job costing'],
+];
+
 function ProjectView({ id }: { id: string }) {
   const { api, entity, can } = useSession();
+  const [route] = useRoute();
+  const tab = PROJECT_TABS.some(([k]) => k === route[3]) ? route[3] : 'overview';
   const detail = useLoad(() => api.get<ProjectDetail>(`/api/v1/projects/${id}`), [id]);
   const [mode, setMode] = useState<'edit' | 'status' | 'link' | null>(null);
   const [stage, setStage] = useState('');
@@ -131,72 +145,81 @@ function ProjectView({ id }: { id: string }) {
       {mode === 'link' && <LinkForm project={p} onClose={() => setMode(null)} onLink={async (type, docId) => { await act('post', 'documents', { type, documentId: docId }); setMode(null); }} />}
       <ErrorText error={error} />
 
-      <div className="detail-grid">
-        <div><span>Status</span><StatusTag status={p.status} /></div>
-        <div><span>Stage{running ? '' : ' reached'}</span>{label(PROJECT_STAGES, p.stage)}</div>
-        <div><span>Kind</span>{label(PROJECT_ORIGINS, p.origin)}{p.tenderNumber && <> · <a href={`#/projects/tenders/${p.tenderId}`}>{p.tenderNumber}</a></>}</div>
-        {p.customerName && <div><span>Customer</span>{p.customerName}</div>}
-        <div><span>Business line</span>{p.businessLineName ?? 'Not set'}</div>
-        {p.manager && <div><span>Project manager</span>{p.manager}</div>}
-        {p.startDate && <div><span>Start</span>{p.startDate}</div>}
-        {p.targetDate && <div><span>Target completion</span>{p.targetDate}</div>}
-        {p.closedDate && <div><span>{p.status === 'STOPPED' ? 'Stopped on' : 'Completed on'}</span>{p.closedDate}</div>}
-        {p.supportUntil && <div><span>Support until</span>{p.supportUntil}</div>}
-        {p.stopReason && <div><span>Why it stopped</span>{label(STOP_REASONS, p.stopReason)}</div>}
-      </div>
-      {p.description && <p>{p.description}</p>}
-      {p.outcomeNotes && <p><strong>Closing notes:</strong> {p.outcomeNotes}</p>}
-
-      <h3>Money ({cur}, before VAT)</h3>
-      <div className="stat-row">
-        {p.contractValue && <div><span>Contract value</span><strong>{money(p.contractValue)}</strong></div>}
-        {p.quotedValue && <div><span>Quoted</span><strong>{money(p.quotedValue)}</strong></div>}
-        {(!p.quotedValue || Number(f.quoted) > 0) && <div><span>{p.quotedValue ? 'On linked quotations' : 'Quoted (linked quotations)'}</span><strong>{money(f.quoted)}</strong></div>}
-        <div><span>Invoiced</span><strong>{money(f.invoiced)}</strong></div>
-        <div><span>Costs (posted bills)</span><strong>{money(f.costs)}</strong></div>
-        <div><span>On order</span><strong>{money(f.onOrder)}</strong></div>
-        {f.commissionIncluded && <div><span>Commission</span><strong>{money(f.commission)}</strong></div>}
-        <div><span>Margin{f.commissionIncluded ? '' : ' before commission'}</span><strong className={Number(f.margin) < 0 ? 'negative' : ''}>{money(f.margin)}</strong></div>
-        {p.budget && <div><span>Budget left of {money(p.budget)}</span><strong className={Number(f.budgetLeft) < 0 ? 'negative' : ''}>{money(f.budgetLeft)}</strong></div>}
-      </div>
-
-      {manage && running && (
-        <Panel title="Move the project on">
-          <div className="grid-form">
-            <label>Stage
-              <select value={stage || next || ''} onChange={(e) => setStage(e.target.value)}>
-                {!next && !stage && <option value="">Choose…</option>}
-                {PROJECT_STAGES.filter(([k]) => k !== p.stage).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-            </label>
-            <label className="wide">Note<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Prototype board rev B passed bench test" /></label>
-            <div className="form-actions"><button type="button" onClick={() => act('post', 'stage', { stage: stage || next, note })} disabled={!(stage || next)}>Move</button></div>
-          </div>
-        </Panel>
-      )}
-
-      <h3>Documents</h3>
-      {documents.length === 0 ? <Empty>No documents yet. Choose this project on a quotation, invoice, purchase order or bill, or add an existing one.</Empty> : (
-        <div className="scroll-x">
-          <table>
-            <thead><tr><th>Document</th><th>Number</th><th>Date</th><th>Customer or supplier</th><th>Status</th><th className="num">Total</th><th className="num">Before VAT ({cur})</th><th>PDF</th><th /></tr></thead>
-            <tbody>
-              {documents.map((d: LinkedDocument) => (
-                <tr key={`${d.type}-${d.id}`}>
-                  <td>{DOC_LABELS[d.type] ?? d.type}</td><td>{d.number}</td><td>{d.date}</td><td>{d.partyName}</td><td><StatusTag status={d.status} /></td>
-                  <td className="num">{d.currency} {money(d.total)}</td><td className="num">{money(d.baseNet)}</td>
-                  <td><DocumentActions compact path={`/api/v1/documents/${PDF_PATHS[d.type]}/${d.id}.pdf`} number={d.number} /></td>
-                  <td>{manage && <button type="button" className="link" onClick={() => confirm(`Take ${d.number} off this project?`) && act('del', `documents/${d.type === 'CREDIT_NOTE' ? 'INVOICE' : d.type}/${d.id}`)}>Remove</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <Tabs tabs={PROJECT_TABS} active={tab} onSelect={(k) => (window.location.hash = `#/projects/projects/${id}${k === 'overview' ? '' : `/${k}`}`)} />
+      {tab === 'boq' && <Boq projectId={id} editable={manage} />}
+      {tab === 'requisitions' && <Requisitions projectId={id} />}
+      {tab === 'timesheets' && <Timesheets projectId={id} />}
+      {tab === 'costing' && <Costing projectId={id} />}
+      {tab === 'overview' && (
+        <>
+        <div className="detail-grid">
+          <div><span>Status</span><StatusTag status={p.status} /></div>
+          <div><span>Stage{running ? '' : ' reached'}</span>{label(PROJECT_STAGES, p.stage)}</div>
+          <div><span>Kind</span>{label(PROJECT_ORIGINS, p.origin)}{p.tenderNumber && <> · <a href={`#/projects/tenders/${p.tenderId}`}>{p.tenderNumber}</a></>}</div>
+          {p.customerName && <div><span>Customer</span>{p.customerName}</div>}
+          <div><span>Business line</span>{p.businessLineName ?? 'Not set'}</div>
+          {p.manager && <div><span>Project manager</span>{p.manager}</div>}
+          {p.startDate && <div><span>Start</span>{p.startDate}</div>}
+          {p.targetDate && <div><span>Target completion</span>{p.targetDate}</div>}
+          {p.closedDate && <div><span>{p.status === 'STOPPED' ? 'Stopped on' : 'Completed on'}</span>{p.closedDate}</div>}
+          {p.supportUntil && <div><span>Support until</span>{p.supportUntil}</div>}
+          {p.stopReason && <div><span>Why it stopped</span>{label(STOP_REASONS, p.stopReason)}</div>}
         </div>
-      )}
+        {p.description && <p>{p.description}</p>}
+        {p.outcomeNotes && <p><strong>Closing notes:</strong> {p.outcomeNotes}</p>}
 
-      {manage && <NoteBox onAdd={(n) => act('post', 'notes', { note: n })} />}
-      <h3>History</h3>
-      <History events={detail.data.events} stages={PROJECT_STAGES} statuses={PROJECT_STATUSES} />
+        <h3>Money ({cur}, before VAT)</h3>
+        <div className="stat-row">
+          {p.contractValue && <div><span>Contract value</span><strong>{money(p.contractValue)}</strong></div>}
+          {p.quotedValue && <div><span>Quoted</span><strong>{money(p.quotedValue)}</strong></div>}
+          {(!p.quotedValue || Number(f.quoted) > 0) && <div><span>{p.quotedValue ? 'On linked quotations' : 'Quoted (linked quotations)'}</span><strong>{money(f.quoted)}</strong></div>}
+          <div><span>Invoiced</span><strong>{money(f.invoiced)}</strong></div>
+          <div><span>Costs (stock, bills, labour)</span><strong>{money(f.costs)}</strong></div>
+          <div><span>On order</span><strong>{money(f.onOrder)}</strong></div>
+          {f.commissionIncluded && <div><span>Commission</span><strong>{money(f.commission)}</strong></div>}
+          <div><span>Margin{f.commissionIncluded ? '' : ' before commission'}</span><strong className={Number(f.margin) < 0 ? 'negative' : ''}>{money(f.margin)}</strong></div>
+          {p.budget && <div><span>Budget left of {money(p.budget)}</span><strong className={Number(f.budgetLeft) < 0 ? 'negative' : ''}>{money(f.budgetLeft)}</strong></div>}
+        </div>
+
+        {manage && running && (
+          <Panel title="Move the project on">
+            <div className="grid-form">
+              <label>Stage
+                <select value={stage || next || ''} onChange={(e) => setStage(e.target.value)}>
+                  {!next && !stage && <option value="">Choose…</option>}
+                  {PROJECT_STAGES.filter(([k]) => k !== p.stage).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </label>
+              <label className="wide">Note<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Prototype board rev B passed bench test" /></label>
+              <div className="form-actions"><button type="button" onClick={() => act('post', 'stage', { stage: stage || next, note })} disabled={!(stage || next)}>Move</button></div>
+            </div>
+          </Panel>
+        )}
+
+        <h3>Documents</h3>
+        {documents.length === 0 ? <Empty>No documents yet. Choose this project on a quotation, invoice, purchase order or bill, or add an existing one.</Empty> : (
+          <div className="scroll-x">
+            <table>
+              <thead><tr><th>Document</th><th>Number</th><th>Date</th><th>Customer or supplier</th><th>Status</th><th className="num">Total</th><th className="num">Before VAT ({cur})</th><th>PDF</th><th /></tr></thead>
+              <tbody>
+                {documents.map((d: LinkedDocument) => (
+                  <tr key={`${d.type}-${d.id}`}>
+                    <td>{DOC_LABELS[d.type] ?? d.type}</td><td>{d.number}</td><td>{d.date}</td><td>{d.partyName}</td><td><StatusTag status={d.status} /></td>
+                    <td className="num">{d.currency} {money(d.total)}</td><td className="num">{money(d.baseNet)}</td>
+                    <td><DocumentActions compact path={`/api/v1/documents/${PDF_PATHS[d.type]}/${d.id}.pdf`} number={d.number} /></td>
+                    <td>{manage && <button type="button" className="link" onClick={() => confirm(`Take ${d.number} off this project?`) && act('del', `documents/${d.type === 'CREDIT_NOTE' ? 'INVOICE' : d.type}/${d.id}`)}>Remove</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {manage && <NoteBox onAdd={(n) => act('post', 'notes', { note: n })} />}
+        <h3>History</h3>
+        <History events={detail.data.events} stages={PROJECT_STAGES} statuses={PROJECT_STATUSES} />
+        </>
+      )}
     </>
   );
 }
