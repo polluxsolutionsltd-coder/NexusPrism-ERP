@@ -1,3 +1,4 @@
+import { AmountInput } from './AmountInput';
 import { money, round2, num } from '../format';
 import type { Account, BusinessLine } from '../pages/accounting/types';
 import { AccountSelect, BusinessLineSelect } from './pickers';
@@ -132,9 +133,9 @@ export function LineEditor({
           {lines.map((l, i) => (
             <tr key={i}>
               <td><input value={l.description} onChange={(e) => update(i, { description: e.target.value })} placeholder="What is being sold or bought" /></td>
-              <td><input className="num" inputMode="decimal" value={l.quantity} onChange={(e) => update(i, { quantity: e.target.value })} /></td>
-              <td><input className="num" inputMode="decimal" value={l.unitPrice} onChange={(e) => update(i, { unitPrice: e.target.value })} /></td>
-              <td><input className="num" inputMode="decimal" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.quantity} onChange={(e) => update(i, { quantity: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.unitPrice} onChange={(e) => update(i, { unitPrice: e.target.value })} /></td>
+              <td><AmountInput className="num" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
               <td>
                 <select value={l.taxCode} onChange={(e) => update(i, { taxCode: e.target.value })}>
                   {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}

@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
@@ -155,7 +156,7 @@ export function DocumentForm({
           <label>{secondDateLabel}<input type="date" value={v.secondDate} onChange={(e) => set({ secondDate: e.target.value })} /></label>
           <label>Currency<input value={v.currency} maxLength={3} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} required /></label>
           {foreign && (
-            <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={v.exchangeRate} onChange={(e) => set({ exchangeRate: e.target.value })} placeholder="e.g. 129.35" required /></label>
+            <label>Rate to {entity!.baseCurrency}<AmountInput value={v.exchangeRate} onChange={(e) => set({ exchangeRate: e.target.value })} placeholder="e.g. 129.35" required /></label>
           )}
           <label>
             Business line

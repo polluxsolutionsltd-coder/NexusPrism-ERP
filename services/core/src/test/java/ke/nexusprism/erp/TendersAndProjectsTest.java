@@ -229,4 +229,48 @@ class TendersAndProjectsTest extends ApiTestSupport {
                 "entityId", main, "customerId", telio, "lines", List.of(line("Cabling", "1", "1,250,000"))));
         assertThat(invoice.at("/header/subtotal").decimalValue()).isEqualByComparingTo("1250000");
     }
+
+    @Test
+    void projectDetailsStayEditable() throws Exception {
+        Tenant tenant = provisionTenant("pedit");
+        String token = loginAdmin(tenant);
+        UUID main = entityId(token, "MAIN");
+        UUID telio = customer(token, "TELIO");
+
+        String id = postJson(token, "/api/v1/projects", Map.of(
+                "entityId", main, "name", "Seal idea", "origin", "INTERNAL")).at("/project/id").asString();
+        // Clicking the stage it is already at changes nothing and is not an error.
+        send(token, "POST", "/api/v1/projects/" + id + "/stage", Map.of("stage", "IDEA"), 200);
+
+        // The idea becomes a customer job, with its own quoted amount next to the contract value.
+        JsonNode updated = send(token, "PUT", "/api/v1/projects/" + id, Map.of(
+                "entityId", main, "name", "Cargo seals for Telio", "origin", "CUSTOMER", "customerId", telio,
+                "quotedValue", "14,200,000", "contractValue", "13,136,040.65"), 200);
+        assertThat(updated.at("/project/origin").asString()).isEqualTo("CUSTOMER");
+        assertThat(updated.at("/project/quotedValue").decimalValue()).isEqualByComparingTo("14200000");
+        assertThat(updated.at("/project/contractValue").decimalValue()).isEqualByComparingTo("13136040.65");
+        send(token, "PUT", "/api/v1/projects/" + id, Map.of(
+                "entityId", main, "name", "X", "origin", "TENDER", "customerId", telio), 422);
+    }
+
+    @Test
+    void agentsCanBeEditedAfterTheyAreAdded() throws Exception {
+        Tenant tenant = provisionTenant("agentedit");
+        String token = loginAdmin(tenant);
+        JsonNode agent = postJson(token, "/api/v1/commissions/agents", Map.of("supplier", Map.of(
+                "code", "AG-KAMAU", "name", "John Kamau", "currency", "KES", "paymentTermsDays", 0)));
+        String id = agent.get("id").asString();
+        JsonNode edited = send(token, "PUT", "/api/v1/commissions/agents/" + id, Map.of(
+                "name", "John K. Kamau", "kraPin", "a012345678z", "phone", "0722000000",
+                "bankDetails", "M-PESA 0722000000", "notes", "Introduced Telio", "isActive", true), 200);
+        assertThat(edited.get("name").asString()).isEqualTo("John K. Kamau");
+        assertThat(edited.get("kraPin").asString()).isEqualTo("A012345678Z");
+        assertThat(edited.get("bankDetails").asString()).isEqualTo("M-PESA 0722000000");
+        assertThat(edited.get("notes").asString()).isEqualTo("Introduced Telio");
+        // Deactivating alone leaves the details as they are.
+        JsonNode off = send(token, "PUT", "/api/v1/commissions/agents/" + id,
+                Map.of("notes", "Introduced Telio", "isActive", false), 200);
+        assertThat(off.get("name").asString()).isEqualTo("John K. Kamau");
+        assertThat(off.get("isActive").asBoolean()).isFalse();
+    }
 }

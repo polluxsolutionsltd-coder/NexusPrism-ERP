@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
@@ -122,11 +123,11 @@ function NewPayment({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
           </label>
           <label>Reference<input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} placeholder="M-PESA code, cheque no." /></label>
           {currency !== entity!.baseCurrency && (
-            <label>Rate to {entity!.baseCurrency}<input inputMode="decimal" value={f.exchangeRate} onChange={(e) => setF({ ...f, exchangeRate: e.target.value })} required /></label>
+            <label>Rate to {entity!.baseCurrency}<AmountInput value={f.exchangeRate} onChange={(e) => setF({ ...f, exchangeRate: e.target.value })} required /></label>
           )}
-          <label>Cash paid ({currency})<input className="num" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
-          <label>VAT withheld<input className="num" inputMode="decimal" value={f.withheldVat} onChange={(e) => setF({ ...f, withheldVat: e.target.value })} /></label>
-          <label>Income tax withheld<input className="num" inputMode="decimal" value={f.withheldTax} onChange={(e) => setF({ ...f, withheldTax: e.target.value })} /></label>
+          <label>Cash paid ({currency})<AmountInput className="num" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
+          <label>VAT withheld<AmountInput className="num" value={f.withheldVat} onChange={(e) => setF({ ...f, withheldVat: e.target.value })} /></label>
+          <label>Income tax withheld<AmountInput className="num" value={f.withheldTax} onChange={(e) => setF({ ...f, withheldTax: e.target.value })} /></label>
         </div>
         {supplierId && (
           <>
@@ -142,7 +143,7 @@ function NewPayment({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
                     <tr key={i.id}>
                       <td>{i.number} · {i.supplierInvoiceNumber}</td><td>{i.billDate}</td><td>{i.dueDate}</td>
                       <td className="num">{i.currency} {money(i.balanceDue)}</td>
-                      <td><input className="num" inputMode="decimal" value={alloc[i.id] ?? ''} disabled={i.currency !== currency}
+                      <td><AmountInput className="num" value={alloc[i.id] ?? ''} disabled={i.currency !== currency}
                         onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} /></td>
                     </tr>
                   ))}

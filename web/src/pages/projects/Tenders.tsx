@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
@@ -116,7 +117,8 @@ function TenderView({ id }: { id: string }) {
         {manage && open && !mode && <button onClick={() => setMode('result')}>Record result</button>}
         {manage && !open && t.status !== 'WON' && <button className="secondary" onClick={() => act('reopen', { note: prompt('Why reopen this tender?') ?? '' })}>Reopen</button>}
       </PageHeader>
-      <StageSteps stages={TENDER_STAGES} path={TENDER_STAGES.map(([k]) => k)} current={t.stage} closed={!open} />
+      <StageSteps stages={TENDER_STAGES} path={TENDER_STAGES.map(([k]) => k)} current={t.stage} closed={!open}
+        onPick={manage && open ? (to) => confirm(`Move ${t.number} to ${label(TENDER_STAGES, to)}?`) && act('stage', { stage: to }) : undefined} />
       {mode === 'edit' && <TenderForm tender={t} onClose={() => setMode(null)} onSaved={() => { setMode(null); detail.reload(); }} />}
       {mode === 'result' && <ResultForm tender={t} onClose={() => setMode(null)} onSaved={() => { setMode(null); detail.reload(); }} />}
       <ErrorText error={error} />
@@ -237,9 +239,9 @@ function TenderForm({ tender, onClose, onSaved }: { tender?: Tender; onClose: ()
           <label>Closing date<input type="date" value={f.closingDate} onChange={(e) => set({ closingDate: e.target.value })} /></label>
           <label>Site visit / pre-bid<input type="date" value={f.siteVisitDate} onChange={(e) => set({ siteVisitDate: e.target.value })} /></label>
           <label>Currency<input value={f.currency} maxLength={3} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} required /></label>
-          <label>Estimated value<input inputMode="decimal" value={f.estimatedValue} onChange={(e) => set({ estimatedValue: e.target.value })} /></label>
-          <label>Our bid amount<input inputMode="decimal" value={f.bidAmount} onChange={(e) => set({ bidAmount: e.target.value })} /></label>
-          <label>Bid security<input inputMode="decimal" value={f.bidSecurityAmount} onChange={(e) => set({ bidSecurityAmount: e.target.value })} /></label>
+          <label>Estimated value<AmountInput value={f.estimatedValue} onChange={(e) => set({ estimatedValue: e.target.value })} /></label>
+          <label>Our bid amount<AmountInput value={f.bidAmount} onChange={(e) => set({ bidAmount: e.target.value })} /></label>
+          <label>Bid security<AmountInput value={f.bidSecurityAmount} onChange={(e) => set({ bidSecurityAmount: e.target.value })} /></label>
           <label>Bid security expires<input type="date" value={f.bidSecurityExpiry} onChange={(e) => set({ bidSecurityExpiry: e.target.value })} /></label>
           <label className="wide">Priced on quotation
             <select value={f.quotationId} onChange={(e) => set({ quotationId: e.target.value })}>
@@ -307,7 +309,7 @@ function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () 
           )}
           {f.status === 'LOST' && <label>Winning bidder<input value={f.winningBidder} onChange={(e) => set({ winningBidder: e.target.value })} /></label>}
           {f.status !== 'NOT_BID' && f.status !== 'CANCELLED' && (
-            <label>{won ? 'Contract amount' : 'Winning price'}<input inputMode="decimal" value={f.winningAmount} onChange={(e) => set({ winningAmount: e.target.value })} placeholder={won ? `${tender.currency}, defaults to our bid` : tender.currency} /></label>
+            <label>{won ? 'Contract amount' : 'Winning price'}<AmountInput value={f.winningAmount} onChange={(e) => set({ winningAmount: e.target.value })} placeholder={won ? `${tender.currency}, defaults to our bid` : tender.currency} /></label>
           )}
           {won && (
             <>
@@ -320,7 +322,7 @@ function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () 
               <label>Project manager<input value={f.manager} onChange={(e) => set({ manager: e.target.value })} /></label>
               <label>Target completion<input type="date" value={f.targetDate} onChange={(e) => set({ targetDate: e.target.value })} /></label>
               <label>Support until<input type="date" value={f.supportUntil} onChange={(e) => set({ supportUntil: e.target.value })} /></label>
-              <label>Cost budget<input inputMode="decimal" value={f.budget} onChange={(e) => set({ budget: e.target.value })} /></label>
+              <label>Cost budget<AmountInput value={f.budget} onChange={(e) => set({ budget: e.target.value })} /></label>
             </>
           )}
           <label className="full">{won ? 'Notes' : 'What led to the tender not being secured'}<textarea rows={3} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>

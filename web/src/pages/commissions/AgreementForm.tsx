@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
@@ -98,8 +99,8 @@ export function AgreementForm({ customerId, quotationId, invoiceId, businessLine
             </select>
           </label>
           {f.basis === 'PERCENT'
-            ? <label>Rate %<input className="num" inputMode="decimal" value={f.rate} onChange={(e) => set({ rate: e.target.value })} placeholder="e.g. 5" required /></label>
-            : <label>Amount ({entity!.baseCurrency})<input className="num" inputMode="decimal" value={f.fixedAmount} onChange={(e) => set({ fixedAmount: e.target.value })} required /></label>}
+            ? <label>Rate %<AmountInput className="num" value={f.rate} onChange={(e) => set({ rate: e.target.value })} placeholder="e.g. 5" required /></label>
+            : <label>Amount ({entity!.baseCurrency})<AmountInput className="num" value={f.fixedAmount} onChange={(e) => set({ fixedAmount: e.target.value })} required /></label>}
           <label>How long
             <select value={f.term} onChange={(e) => set({ term: e.target.value })}>
               <option value="RECURRING">Every invoice, ongoing</option>

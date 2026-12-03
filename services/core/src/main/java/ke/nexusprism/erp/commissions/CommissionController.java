@@ -98,18 +98,49 @@ public class CommissionController {
         return commissions.agent(id);
     }
 
+    /**
+     * Updates an agent's notes and status and, when {@code name} is given, their details on
+     * the supplier record they are paid through (which also needs {@code purchasing.manage}).
+     */
     @PutMapping("/agents/{id}")
     @PreAuthorize("hasAuthority('commissions.manage')")
     @Transactional
-    public CommissionService.Agent updateAgent(@PathVariable UUID id, @RequestBody AgentUpdate request) {
-        commissions.agent(id);
+    public CommissionService.Agent updateAgent(@PathVariable UUID id, @Valid @RequestBody AgentUpdate request) {
+        var agent = commissions.agent(id);
         jdbc.sql("UPDATE commission_agents SET notes = :notes, is_active = :active WHERE id = :id")
                 .param("notes", request.notes())
                 .param("active", request.isActive() == null || request.isActive())
                 .param("id", id)
                 .update();
+        if (request.name() != null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            boolean mayEditSupplier = auth != null && auth.getAuthorities().stream()
+                    .anyMatch(a -> "purchasing.manage".equals(a.getAuthority()));
+            if (!mayEditSupplier) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Changing an agent's details needs purchasing.manage");
+            }
+            if (request.name().isBlank()) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "The agent's name cannot be blank");
+            }
+            jdbc.sql("""
+                    UPDATE suppliers SET name = :name, kra_pin = :pin, phone = :phone, email = :email,
+                           bank_details = :bank
+                    WHERE id = :supplier
+                    """)
+                    .param("name", request.name().trim())
+                    .param("pin", blankToNull(request.kraPin()) == null ? null : request.kraPin().trim().toUpperCase())
+                    .param("phone", blankToNull(request.phone()))
+                    .param("email", blankToNull(request.email()))
+                    .param("bank", blankToNull(request.bankDetails()))
+                    .param("supplier", agent.supplierId())
+                    .update();
+        }
         audit.record(AuthenticatedUser.userId(), "COMMISSION_AGENT_UPDATED", "commission_agent", id, Map.of());
         return commissions.agent(id);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     // ---- agreements --------------------------------------------------------------------------
@@ -178,7 +209,10 @@ public class CommissionController {
     public record AgentRequest(UUID supplierId, @Valid SupplierController.SupplierInput supplier, String notes) {
     }
 
-    public record AgentUpdate(String notes, Boolean isActive) {
+    public record AgentUpdate(String notes, Boolean isActive, String name,
+            @jakarta.validation.constraints.Pattern(regexp = "^$|[A-Za-z][0-9]{9}[A-Za-z]",
+                    message = "must look like P051234567X") String kraPin,
+            String phone, @jakarta.validation.constraints.Email String email, String bankDetails) {
     }
 
     public record AgreementRequest(@NotNull UUID entityId, @NotNull UUID agentId, UUID customerId,

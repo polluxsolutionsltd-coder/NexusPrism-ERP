@@ -3,13 +3,25 @@ import { useLoad } from '../../hooks';
 import type { HistoryEvent } from './types';
 
 /** The stages of a tender or project as a row of steps, with the current one marked. */
-export function StageSteps({ stages, path, current, closed }: { stages: [string, string][]; path: string[]; current: string; closed?: boolean }) {
+export function StageSteps({ stages, path, current, closed, onPick }: {
+  stages: [string, string][];
+  path: string[];
+  current: string;
+  closed?: boolean;
+  /** When given, clicking another stage offers to move there. */
+  onPick?: (stage: string) => void;
+}) {
   const steps = path.includes(current) ? path : [...path, current].sort((a, b) => index(stages, a) - index(stages, b));
   const at = steps.indexOf(current);
   return (
     <ol className="stage-steps">
       {steps.map((s, i) => (
-        <li key={s} className={i < at ? 'done' : i === at ? (closed ? 'current closed' : 'current') : ''}>
+        <li
+          key={s}
+          className={`${i < at ? 'done' : i === at ? (closed ? 'current closed' : 'current') : ''}${onPick && s !== current ? ' pickable' : ''}`}
+          onClick={onPick && s !== current ? () => onPick(s) : undefined}
+          title={onPick && s !== current ? 'Move to this stage' : undefined}
+        >
           <span>{i + 1}</span>
           {stages.find(([k]) => k === s)?.[1] ?? s}
         </li>

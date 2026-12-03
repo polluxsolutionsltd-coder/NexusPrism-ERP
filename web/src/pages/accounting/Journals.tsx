@@ -1,3 +1,4 @@
+import { AmountInput } from '../../components/AmountInput';
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { qs } from '../../api';
@@ -181,8 +182,8 @@ function NewJournal({ onClose, onPosted }: { onClose: () => void; onPosted: (id:
                 <td><AccountSelect accounts={accounts.data ?? []} value={l.accountId} onChange={(v) => update(i, { accountId: v })} /></td>
                 <td><BusinessLineSelect lines={businessLines.data ?? []} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} /></td>
                 <td><input value={l.description} onChange={(e) => update(i, { description: e.target.value })} /></td>
-                <td><input className="num" inputMode="decimal" value={l.debit} onChange={(e) => update(i, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} /></td>
-                <td><input className="num" inputMode="decimal" value={l.credit} onChange={(e) => update(i, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} /></td>
+                <td><AmountInput className="num" value={l.debit} onChange={(e) => update(i, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} /></td>
+                <td><AmountInput className="num" value={l.credit} onChange={(e) => update(i, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} /></td>
                 <td>{lines.length > 2 && <button type="button" className="link" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button>}</td>
               </tr>
             ))}
