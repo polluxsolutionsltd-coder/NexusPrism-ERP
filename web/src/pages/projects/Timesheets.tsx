@@ -5,7 +5,7 @@ import { qs } from '../../api';
 import { addDays, money, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import { qty } from '../inventory/types';
-import type { BoqLine, Staff, TimeEntry } from './deliveryTypes';
+import type { BoqLine, Sprint, Staff, TimeEntry } from './deliveryTypes';
 import type { Project } from './types';
 
 /** Hours on projects: recording, and approval by a project manager. */
@@ -106,10 +106,10 @@ export function Timesheets({ projectId }: { projectId?: string }) {
                     {approver && <td>{r.status === 'SUBMITTED' && <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label="Select" />}</td>}
                     <td>{r.workDate}</td><td>{r.staffName}</td>
                     {!projectId && <td><a href={`#/projects/projects/${r.projectId}/timesheets`}>{r.projectNumber}</a> · {r.projectName}</td>}
-                    <td>{r.boqDescription && <span className="muted">{r.boqDescription}: </span>}{r.description ?? ''}{!r.billable && <span className="tag tone-neutral">not billable</span>}
+                    <td>{r.sprintName && <span className="tag tone-info">{r.sprintName}</span>}{r.boqDescription && <span className="muted">{r.boqDescription}: </span>}{r.description ?? ''}{!r.billable && <span className="tag tone-neutral">not billable</span>}
                       {r.status === 'REJECTED' && r.decisionNote && <div className="inline-note">{r.decisionNote}</div>}</td>
                     <td className="num">{qty(r.hours)}</td><td className="num">{money(r.cost)}</td>
-                    <td><StatusTag status={r.status} /></td>
+                    <td><StatusTag status={r.status} />{r.invoiced && <span className="tag tone-good">invoiced</span>}</td>
                     <td>{r.status !== 'APPROVED' && (can('projects.manage') || r.staffId === me.data?.staff?.id) && (
                       <button type="button" className="link" onClick={() => confirm('Remove these hours?') && remove(r.id)}>Remove</button>
                     )}</td>
@@ -131,20 +131,22 @@ export function Timesheets({ projectId }: { projectId?: string }) {
   );
 }
 
-interface Row { key: number; workDate: string; projectId: string; boqLineId: string; hours: string; description: string; billable: boolean }
+interface Row { key: number; workDate: string; projectId: string; boqLineId: string; sprintId: string; hours: string; description: string; billable: boolean }
 
 function RecordForm({ projectId, me, staff, onClose, onSaved }: {
   projectId?: string; me: Staff | null; staff: Staff[]; onClose: () => void; onSaved: () => void;
 }) {
   const { api, entity } = useSession();
   const [staffId, setStaffId] = useState(me?.id ?? '');
-  const blank = (d = today()): Row => ({ key: Math.random(), workDate: d, projectId: projectId ?? '', boqLineId: '', hours: '', description: '', billable: true });
+  const blank = (d = today()): Row => ({ key: Math.random(), workDate: d, projectId: projectId ?? '', boqLineId: '', sprintId: '', hours: '', description: '', billable: true });
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const projects = useLoad(() => api.get<Project[]>(`/api/v1/projects${qs({ entityId: entity!.id, status: 'ACTIVE' })}`), [entity!.id]);
   const boq = useLoad(() => (projectId ? api.get<BoqLine[]>(`/api/v1/projects/${projectId}/boq`) : undefined), [projectId]);
   const labourLines = (boq.data ?? []).filter((b) => b.kind === 'LABOUR');
+  const sprints = useLoad(() => (projectId ? api.get<Sprint[]>(`/api/v1/projects/${projectId}/sprints`) : undefined), [projectId]);
+  const openSprints = (sprints.data ?? []).filter((s) => s.status !== 'COMPLETED');
   const set = (key: number, patch: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const forOthers = staff.length > 0;
 
@@ -156,7 +158,7 @@ function RecordForm({ projectId, me, staff, onClose, onSaved }: {
       await api.post('/api/v1/projects/timesheets', {
         entityId: entity!.id, staffId: staffId || null,
         entries: rows.filter((r) => r.hours).map((r) => ({
-          projectId: r.projectId, boqLineId: r.boqLineId ? Number(r.boqLineId) : null, workDate: r.workDate,
+          projectId: r.projectId, boqLineId: r.boqLineId ? Number(r.boqLineId) : null, sprintId: r.sprintId || null, workDate: r.workDate,
           hours: r.hours, description: r.description || null, billable: r.billable,
         })),
       });
@@ -181,7 +183,7 @@ function RecordForm({ projectId, me, staff, onClose, onSaved }: {
         ) : <p className="inline-note full">Recording as {me?.name}.</p>}
         <div className="full">
           <table className="lines">
-            <thead><tr><th>Date</th>{!projectId && <th>Project</th>}{labourLines.length > 0 && <th>BOQ line</th>}<th>What was done</th><th className="num">Hours</th><th>Billable</th><th /></tr></thead>
+            <thead><tr><th>Date</th>{!projectId && <th>Project</th>}{labourLines.length > 0 && <th>BOQ line</th>}{openSprints.length > 0 && <th>Sprint</th>}<th>What was done</th><th className="num">Hours</th><th>Billable</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}>
@@ -202,6 +204,14 @@ function RecordForm({ projectId, me, staff, onClose, onSaved }: {
                       </select>
                     </td>
                   )}
+                  {openSprints.length > 0 && (
+                    <td>
+                      <select value={r.sprintId} onChange={(e) => set(r.key, { sprintId: e.target.value })}>
+                        <option value="">None</option>
+                        {openSprints.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                      </select>
+                    </td>
+                  )}
                   <td><input value={r.description} onChange={(e) => set(r.key, { description: e.target.value })} placeholder="e.g. Terminated 48 points, floor 2" /></td>
                   <td className="num" style={{ width: '6rem' }}><input value={r.hours} inputMode="decimal" onChange={(e) => set(r.key, { hours: e.target.value })} required /></td>
                   <td><input type="checkbox" checked={r.billable} onChange={(e) => set(r.key, { billable: e.target.checked })} aria-label="Billable" /></td>
@@ -212,7 +222,7 @@ function RecordForm({ projectId, me, staff, onClose, onSaved }: {
           </table>
           <button type="button" className="secondary" onClick={() => {
             const last = rows[rows.length - 1];
-            setRows([...rows, { ...blank(last ? addDays(last.workDate, 1) : today()), projectId: last?.projectId ?? projectId ?? '' }]);
+            setRows([...rows, { ...blank(last ? addDays(last.workDate, 1) : today()), projectId: last?.projectId ?? projectId ?? '', sprintId: last?.sprintId ?? '' }]);
           }}>Add a day</button>
         </div>
         <ErrorText error={error} />

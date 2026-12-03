@@ -95,3 +95,29 @@ used to be posted bills only.
 | --- | --- |
 | `projects.approve` | Approve or reject requisitions and timesheets |
 | `timesheets.record` | Record one's own hours |
+
+## Project billing and sprints
+
+Each project has a **Billing** tab and a **Sprints** tab.
+
+A project with a customer can be billed in three ways. Each one makes a **draft** sales
+invoice on the project, in the company's base currency, with the project's business line, for
+someone in sales to check and post. A project with no customer can't be billed.
+
+- **Milestones.** Fixed amounts before VAT, in order, with a due date and what is delivered.
+  A milestone is invoiced once it is marked delivered and accepted, with a note of who signed
+  it off. It can be invoiced once only. Its amount is locked once it is invoiced.
+- **Retainers.** A fee every month, quarter or year from a start date, optionally to an end
+  date, with the support hours it includes. "Invoice next period" bills the first period not
+  yet invoiced. A part period at the end is charged pro rata by days. A retainer can be paused.
+- **Time and materials.** Approved, billable hours not yet invoiced, up to a chosen date, at
+  each person's charge rate when the hours were recorded. There is one invoice line per person
+  and rate.
+
+Every invoice raised this way is listed under "Invoices raised". When a draft is cancelled in
+Sales, its milestone, retainer period or hours become free to invoice again.
+
+**Sprints** (for Millenium's software projects) have dates, a goal, a status, and story points
+planned and completed. Average velocity is shown across completed sprints. Hours can be
+recorded against a sprint, and each sprint shows its hours, billable hours and approved
+labour cost.

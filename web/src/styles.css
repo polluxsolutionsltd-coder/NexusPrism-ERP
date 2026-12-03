@@ -210,3 +210,4 @@ code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0
 .tag.tone-warn { background: #fff4e0; color: #9a5b00; }
 tr.group-row th { text-align: left; font-weight: 700; color: var(--np-violet-dark); background: #faf8ff; }
 .nowrap { white-space: nowrap; }
+td.nowrap button.link + button.link { margin-left: 0.75rem; }
