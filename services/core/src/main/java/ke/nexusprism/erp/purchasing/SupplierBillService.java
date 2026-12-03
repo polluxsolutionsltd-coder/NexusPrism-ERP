@@ -175,12 +175,21 @@ public class SupplierBillService {
         List<DraftLine> lines = new ArrayList<>();
         lines.add(DraftLine.credit(payable, null, memo, payableBase));
         List<LineView> billLines = lines(id);
+        // Stock items arrive on a goods received note, which credits "goods received not
+        // invoiced"; their bill lines clear that account instead of going to an expense.
+        var stockCodes = jdbc.sql("SELECT code FROM items WHERE kind = 'STOCK' AND code IN (:codes)")
+                .param("codes", billLines.stream().map(l -> l.itemCode() == null ? "" : l.itemCode().trim().toUpperCase())
+                        .distinct().toList())
+                .query(String.class)
+                .set();
+        UUID grni = stockCodes.isEmpty() ? null : accounts.requireSystem(bill.legalEntityId(), "GRNI").id();
         for (int i = 0; i < billLines.size(); i++) {
             LineView l = billLines.get(i);
             BigDecimal base = i == billLines.size() - 1 ? remaining : DocumentMath.toBase(l.netAmount(), bill.exchangeRate());
             remaining = remaining.subtract(base);
-            lines.add(DraftLine.debit(l.expenseAccountId() != null ? l.expenseAccountId() : defaultExpense,
-                    l.businessLineId(), l.description(), base));
+            boolean stock = l.itemCode() != null && stockCodes.contains(l.itemCode().trim().toUpperCase());
+            UUID account = l.expenseAccountId() != null ? l.expenseAccountId() : stock ? grni : defaultExpense;
+            lines.add(DraftLine.debit(account, l.businessLineId(), l.description(), base));
         }
         lines.add(DraftLine.debit(vatInput, null, "VAT input", vatBase));
 

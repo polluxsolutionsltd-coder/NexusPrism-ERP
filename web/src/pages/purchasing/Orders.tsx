@@ -135,6 +135,9 @@ function OrderDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: 
               <button className="secondary" onClick={() => act(() => api.post(`/api/v1/purchasing/orders/${id}/status`, { status: 'CLOSED' }))}>Close order</button>
             )}
             {h.status === 'DRAFT' && can('purchasing.approve') && <button onClick={() => act(() => api.post(`/api/v1/purchasing/orders/${id}/approve`))}>Approve</button>}
+            {h.status === 'APPROVED' && can('inventory.manage') && (
+              <button className="secondary" onClick={() => (window.location.hash = `#/inventory/receipts/new/${id}`)}>Receive goods</button>
+            )}
             {h.status === 'APPROVED' && can('purchasing.manage') && <button onClick={bill}>Create bill</button>}
           </div>
         </>
