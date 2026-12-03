@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { money } from '../../format';
+import { Attachments } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import type { Customer } from './types';
 
@@ -62,6 +63,13 @@ export function Customers() {
             <ErrorText error={error} />
             <div className="form-actions"><button type="submit">Save customer</button></div>
           </form>
+          {editing !== 'new' && (
+            <>
+              <h4>Files</h4>
+              <Attachments recordType="CUSTOMER" recordId={(editing as Customer).id} manage
+                intro="Contracts, framework agreements, registration documents and other files." />
+            </>
+          )}
         </Panel>
       )}
       <ErrorText error={list.error} />

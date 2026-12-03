@@ -17,6 +17,7 @@ import { Requisitions } from './Requisitions';
 import { Timesheets } from './Timesheets';
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { DocumentActions } from '../../components/DocumentActions';
+import { Attachments } from '../../components/Attachments';
 import { useAccountingLookups } from '../accounting/lookups';
 import { CustomerSelect, History, StageSteps, nulls, useCustomers } from './shared';
 import { NoteBox } from './Tenders';
@@ -98,6 +99,7 @@ function ProjectList() {
 
 const PROJECT_TABS: [string, string][] = [
   ['overview', 'Overview'],
+  ['files', 'Files'],
   ['boq', 'Bill of quantities'],
   ['requisitions', 'Requisitions'],
   ['timesheets', 'Timesheets'],
@@ -158,6 +160,10 @@ function ProjectView({ id }: { id: string }) {
       <ErrorText error={error} />
 
       <Tabs tabs={PROJECT_TABS} active={tab} onSelect={(k) => (window.location.hash = `#/projects/projects/${id}${k === 'overview' ? '' : `/${k}`}`)} />
+      {tab === 'files' && (
+        <Attachments recordType="PROJECT" recordId={id} manage={manage} stages={PROJECT_STAGES} path={path} currentStage={p.stage}
+          intro="Files prepared elsewhere, such as the architecture design under Design or the proposal under Scoping and proposal." />
+      )}
       {tab === 'boq' && <Boq projectId={id} editable={manage} />}
       {tab === 'requisitions' && <Requisitions projectId={id} />}
       {tab === 'timesheets' && <Timesheets projectId={id} />}
