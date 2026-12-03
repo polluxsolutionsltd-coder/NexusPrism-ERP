@@ -29,7 +29,16 @@ public record PrintableDocument(
         String paymentDetails,
         Etims etims,
         /** Signature boxes at the end, such as "Prepared by" and "Approved by"; empty for none. */
-        List<String> signatures) {
+        List<String> signatures,
+        /** Further tables after the first, such as a commission projection; empty for none. */
+        List<Table> moreTables) {
+
+    public PrintableDocument(Company company, String title, String number, String watermark, String partyHeading,
+            Party party, List<Field> fields, List<Line> lines, Table table, String currency, List<Field> totals,
+            String notes, String paymentDetails, Etims etims, List<String> signatures) {
+        this(company, title, number, watermark, partyHeading, party, fields, lines, table, currency, totals, notes,
+                paymentDetails, etims, signatures, List.of());
+    }
 
     public record Company(String name, String taxPin, String address, String phone, String email, String website,
             byte[] logo) {

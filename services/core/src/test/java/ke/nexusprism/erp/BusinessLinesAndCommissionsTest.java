@@ -75,6 +75,7 @@ class BusinessLinesAndCommissionsTest extends ApiTestSupport {
         UUID cabling = businessLine(token, "CABLING");
         UUID software = businessLine(token, "SOFTWARE");
         UUID support = businessLine(token, "SUPPORT");
+        assertThat(businessLine(token, "HARDWARE")).isNotNull();
         UUID kr = customer(token, "KR");
 
         // A cabling quotation: its lines take the document's business line.
@@ -226,6 +227,11 @@ class BusinessLinesAndCommissionsTest extends ApiTestSupport {
         assertThat(summary.get("payableNow").decimalValue()).isEqualByComparingTo("0");
         assertThat(summary.get("awaitingPayment").decimalValue()).isEqualByComparingTo("2500");
 
+        // A private statement for the agent: earned, paid, balance and the projection.
+        String statement = pdfText(token, "/api/v1/documents/commission-statements/" + agentId + ".pdf?entityId=" + main);
+        assertThat(statement).contains("COMMISSION STATEMENT", "PRIVATE", "John Kamau", "Commission earned",
+                "Paid to agent", "Balance owed to agent", "PROJECTED COMMISSION", "Next 12 months", "KR Ltd");
+
         // A one-off finder's fee tied to a quotation, due when its invoice is posted.
         JsonNode agent2 = postJson(token, "/api/v1/commissions/agents", Map.of(
                 "supplier", Map.of("code", "AG-MARY", "name", "Mary Wanjiku")));
@@ -262,6 +268,9 @@ class BusinessLinesAndCommissionsTest extends ApiTestSupport {
         // Read-only users do not see commissions.
         String viewer = viewerToken(tenant);
         mvc.perform(get("/api/v1/commissions?entityId=" + main).header("Authorization", bearer(viewer)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/documents/commission-statements/" + agentId + ".pdf?entityId=" + main)
+                .header("Authorization", bearer(viewer)))
                 .andExpect(status().isForbidden());
     }
 }

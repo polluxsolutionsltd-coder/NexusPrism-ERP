@@ -75,6 +75,13 @@ public class DocumentPdfRenderer {
             if (doc.table() != null) {
                 pdf.add(table(doc.table()));
             }
+            if (doc.moreTables() != null) {
+                for (var more : doc.moreTables()) {
+                    PdfPTable t = table(more);
+                    t.setSpacingBefore(14);
+                    pdf.add(t);
+                }
+            }
             if (doc.totals() != null && !doc.totals().isEmpty()) {
                 pdf.add(totals(doc));
             }

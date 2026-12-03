@@ -521,6 +521,72 @@ public class CommissionService {
     }
 
     // ------------------------------------------------------------------------------------
+    // Statements
+    // ------------------------------------------------------------------------------------
+
+    /** What an ongoing agreement has earned lately, and what that suggests for the year ahead. */
+    public record Projection(UUID agreementId, String customerName, String businessLineName, String basis,
+            BigDecimal rate, BigDecimal fixedAmount, String payableOn, LocalDate startDate, LocalDate endDate,
+            BigDecimal lastTwelveMonths, int monthsCounted, BigDecimal monthlyAverage, BigDecimal nextTwelveMonths) {
+    }
+
+    public record Statement(Agent agent, LocalDate from, LocalDate to, UUID customerId, List<CommissionView> rows,
+            BigDecimal earned, BigDecimal paid, BigDecimal billedUnpaid, BigDecimal dueNotBilled,
+            BigDecimal awaitingCustomer, BigDecimal balance, List<Projection> projections) {
+    }
+
+    /**
+     * A private statement for one agent: each commission and where it stands, the totals, and
+     * for agreements that run for the life of the business, a projection from the last twelve
+     * months. Optionally for one customer and a range of invoice dates.
+     */
+    public Statement statement(UUID entityId, UUID agentId, UUID customerId, LocalDate from, LocalDate to) {
+        var agent = agent(agentId);
+        List<CommissionView> rows = list(entityId, agentId, null, null, null).stream()
+                .filter(c -> customerId == null || customerId.equals(c.customerId()))
+                .filter(c -> from == null || !c.invoiceDate().isBefore(from))
+                .filter(c -> to == null || !c.invoiceDate().isAfter(to))
+                .sorted((a, b) -> a.invoiceDate().compareTo(b.invoiceDate()) != 0
+                        ? a.invoiceDate().compareTo(b.invoiceDate()) : a.invoiceNumber().compareTo(b.invoiceNumber()))
+                .toList();
+        BigDecimal earned = Money.ZERO;
+        BigDecimal paid = Money.ZERO;
+        BigDecimal billed = Money.ZERO;
+        BigDecimal due = Money.ZERO;
+        BigDecimal awaiting = Money.ZERO;
+        for (CommissionView c : rows) {
+            earned = earned.add(c.earned());
+            paid = paid.add(c.paid());
+            billed = billed.add(c.billed());
+            due = due.add(c.payableNow());
+            awaiting = awaiting.add(c.amountAfterCredits().subtract(c.earned()).max(Money.ZERO));
+        }
+
+        // Projection: the commission on invoices of the last twelve months (or since the
+        // agreement started, if later), averaged per month.
+        LocalDate today = LocalDate.now();
+        LocalDate yearAgo = today.minusMonths(12);
+        List<CommissionView> all = list(entityId, agentId, null, null, null);
+        List<Projection> projections = new ArrayList<>();
+        for (Agreement a : agreements(entityId, agentId, customerId, null)) {
+            if (!a.term().equals("RECURRING") || !a.status().equals("ACTIVE")
+                    || (a.endDate() != null && a.endDate().isBefore(today))) {
+                continue;
+            }
+            LocalDate since = a.startDate().isAfter(yearAgo) ? a.startDate() : yearAgo;
+            BigDecimal recent = all.stream()
+                    .filter(c -> c.agreementId().equals(a.id()) && c.invoiceDate().isAfter(since.minusDays(1)))
+                    .map(CommissionView::amountAfterCredits)
+                    .reduce(Money.ZERO, BigDecimal::add);
+            int months = (int) Math.max(1, Math.min(12, java.time.temporal.ChronoUnit.MONTHS.between(since, today) + 1));
+            BigDecimal monthly = recent.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
+            projections.add(new Projection(a.id(), a.customerName(), a.businessLineName(), a.basis(), a.rate(),
+                    a.fixedAmount(), a.payableOn(), a.startDate(), a.endDate(), recent, months, monthly,
+                    Money.of(monthly.multiply(BigDecimal.valueOf(12)))));
+        }
+        return new Statement(agent, from, to, customerId, rows, earned, paid, billed.subtract(paid).max(Money.ZERO),
+                due, awaiting, earned.subtract(paid), projections);
+    }
 
     private static String upper(String s, String fallback) {
         return s == null || s.isBlank() ? fallback : s.trim().toUpperCase();

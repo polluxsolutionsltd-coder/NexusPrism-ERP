@@ -6,6 +6,7 @@ import { money, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag, Tabs } from '../../components/ui';
 import { BusinessLineFilter } from '../../components/pickers';
 import { TAX_CODES } from '../../components/LineEditor';
+import { DocumentActions } from '../../components/DocumentActions';
 import { useAccountingLookups } from '../accounting/lookups';
 import { AgreementForm } from './AgreementForm';
 import { describeRate, describeTerm, type Agent, type AgentSummary, type Agreement, type Commission } from './types';
@@ -60,11 +61,12 @@ function CommissionList() {
       <PageHeader title={`Commission by agent · ${entity!.name} (${cur})`}>
         <BusinessLineFilter lines={businessLines.data ?? []} value={line} onChange={setLine} />
       </PageHeader>
+      <p className="muted">Statements are private: they show an agent what was earned, paid and still owed, with a projection for ongoing agreements, and only admins can print them.</p>
       {paying && <PayoutForm agent={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); summary.reload(); rows.reload(); }} />}
       <ErrorText error={summary.error} />
       {!summary.data ? <Loading /> : summary.data.length === 0 ? <Empty>No commission has been earned yet. Add an agent and an agreement to start.</Empty> : (
         <table>
-          <thead><tr><th>Agent</th><th className="num">Earned</th><th className="num">Billed</th><th className="num">Paid</th><th className="num">Due now</th><th className="num">Awaiting customer payment</th><th /></tr></thead>
+          <thead><tr><th>Agent</th><th className="num">Earned</th><th className="num">Billed</th><th className="num">Paid</th><th className="num">Due now</th><th className="num">Awaiting customer payment</th><th>Private statement</th><th /></tr></thead>
           <tbody>
             {summary.data.map((s) => (
               <tr key={s.agentId}>
@@ -74,6 +76,7 @@ function CommissionList() {
                 <td className="num">{money(s.paid)}</td>
                 <td className="num"><strong>{money(s.payableNow)}</strong></td>
                 <td className="num">{money(s.awaitingPayment)}</td>
+                <td><DocumentActions compact path={`/api/v1/documents/commission-statements/${s.agentId}.pdf?entityId=${entity!.id}`} number={`Commission statement ${s.agentName}`} /></td>
                 <td>{canPay && Number(s.payableNow) > 0 && <button type="button" className="link" onClick={() => setPaying(s)}>Bill commission due</button>}</td>
               </tr>
             ))}
@@ -216,7 +219,7 @@ function Agreements() {
 // ---- agents --------------------------------------------------------------------------
 
 function Agents() {
-  const { api, can } = useSession();
+  const { api, can, entity } = useSession();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = useLoad(() => api.get<Agent[]>('/api/v1/commissions/agents'), []);
@@ -241,12 +244,13 @@ function Agents() {
       <ErrorText error={error ?? list.error} />
       {!list.data ? <Loading /> : list.data.length === 0 ? <Empty>No agents yet.</Empty> : (
         <table>
-          <thead><tr><th>Code</th><th>Name</th><th>KRA PIN</th><th>Phone</th><th>Paid to</th><th>Notes</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Code</th><th>Name</th><th>KRA PIN</th><th>Phone</th><th>Paid to</th><th>Notes</th><th>Status</th><th>Private statement</th><th /></tr></thead>
           <tbody>
             {list.data.map((a) => (
               <tr key={a.id}>
                 <td>{a.code}</td><td>{a.name}</td><td>{a.kraPin ?? ''}</td><td>{a.phone ?? ''}</td><td>{a.bankDetails ?? ''}</td><td>{a.notes ?? ''}</td>
                 <td><StatusTag status={a.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
+                <td><DocumentActions compact path={`/api/v1/documents/commission-statements/${a.id}.pdf?entityId=${entity!.id}`} number={`Commission statement ${a.name}`} /></td>
                 <td>{can('commissions.manage') && <button type="button" className="link" onClick={() => toggle(a)}>{a.isActive ? 'Deactivate' : 'Reactivate'}</button>}</td>
               </tr>
             ))}

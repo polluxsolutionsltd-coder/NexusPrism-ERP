@@ -238,6 +238,9 @@ given a different business line, such as a support line on a software invoice.
 - Business lines can be renamed or switched off under Accounting > Settings
   (`PUT /api/v1/accounting/business-lines/{id}`). A switched-off line cannot be chosen.
 - Documents that existed before V8 take a business line where all their lines shared one.
+- V9 adds *Hardware and equipment supply* (`HARDWARE`) for hardware sold on its own or as
+  extra purchases in a project: servers, scales, laptops and tablets, cargo tracking seals,
+  warehouse equipment.
 
 ## Commissions
 
@@ -264,6 +267,12 @@ Ending an agreement stops commission on invoices dated after its end date.
 draft bill from the agent, one line per invoice, charged to account 6320 *Commissions paid*
 with each commission's business line. The bill is posted and paid under Purchasing.
 Cancelling the draft releases the commission to be billed again.
+
+**Private statements** (`GET /api/v1/documents/commission-statements/{agentId}.pdf?entityId=…`,
+optionally `customerId`, `from`, `to`) list each commission with what was earned, paid and
+is still owed, the balance owed to the agent, and for ongoing agreements a projection: the
+average monthly commission of the last twelve months (or since the agreement began) and
+that times twelve. The PDF is marked PRIVATE and needs `commissions.read`.
 
 Commission is internal: it shows on the invoice and quotation screens for people with
 `commissions.read`, and never on the customer's PDF. Admins get `commissions.read` and
