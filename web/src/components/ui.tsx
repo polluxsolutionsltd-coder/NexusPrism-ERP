@@ -40,6 +40,13 @@ export function Panel({ title, onClose, children }: { title: string; onClose?: (
 
 const STATUS_TONE: Record<string, string> = {
   ACTIVE: 'good',
+  WON: 'good',
+  COMPLETED: 'good',
+  OPEN: 'info',
+  ON_HOLD: 'neutral',
+  NOT_BID: 'neutral',
+  LOST: 'bad',
+  STOPPED: 'bad',
   POSTED: 'good',
   PAID: 'good',
   ACCEPTED: 'good',

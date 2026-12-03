@@ -32,7 +32,7 @@ export function Orders() {
       initial={po ? {
         partyId: po.header.supplierId, date: po.header.orderDate, secondDate: po.header.expectedDate ?? '',
         currency: po.header.currency, exchangeRate: String(po.header.exchangeRate), reference: po.header.reference ?? '',
-        notes: po.header.notes ?? '', businessLineId: po.header.businessLineId ?? '',
+        notes: po.header.notes ?? '', businessLineId: po.header.businessLineId ?? '', projectId: po.header.projectId ?? '',
         lines: fromServerLines(po.lines, po.header.businessLineId),
       } : undefined}
       onClose={() => setMode(po ? { kind: 'view', id: po.header.id } : null)}
@@ -119,6 +119,7 @@ function OrderDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: 
             {h.expectedDate && <div><span>Expected</span>{h.expectedDate}</div>}
             <div><span>Status</span><StatusTag status={h.status} /></div>
             <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
+            {h.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${h.projectId}`}>{h.projectNumber} · {h.projectName}</a></div>}
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.approvedByName && <div><span>Approved by</span>{h.approvedByName}</div>}
             <div><span>Billed</span>{money(h.billed)} of {money(h.total)}</div>

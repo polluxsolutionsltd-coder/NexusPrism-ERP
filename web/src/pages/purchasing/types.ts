@@ -41,6 +41,9 @@ export interface BillHeader {
   sourceInvoiceNumber: string | null;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }
 
 export interface Bill {
@@ -68,6 +71,9 @@ export interface OrderHeader {
   approvedAt: string | null;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }
 
 export interface PurchaseOrder {
@@ -89,4 +95,7 @@ export interface PaymentView {
   withheldTax: number;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }

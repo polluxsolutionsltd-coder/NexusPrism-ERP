@@ -13,6 +13,7 @@ import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
 import ke.nexusprism.erp.sales.SalesInvoiceController;
+import ke.nexusprism.erp.projects.ProjectLinks;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -89,6 +90,7 @@ public class PurchasingController {
     @Transactional
     public SupplierBillService.Bill create(@Valid @RequestBody BillRequest request) {
         UUID id = bills.createDraft(request.toInput());
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.BILL, id, request.projectId());
         audit.record(AuthenticatedUser.userId(), "BILL_DRAFTED", "supplier_bill", id,
                 Map.of("supplierInvoice", request.supplierInvoiceNumber()));
         return bills.get(id);
@@ -99,6 +101,7 @@ public class PurchasingController {
     @Transactional
     public SupplierBillService.Bill update(@PathVariable UUID id, @Valid @RequestBody BillRequest request) {
         bills.updateDraft(id, request.toInput());
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.BILL, id, request.projectId());
         return bills.get(id);
     }
 
@@ -161,7 +164,7 @@ public class PurchasingController {
 
     public record BillRequest(@NotNull UUID entityId, @NotNull UUID supplierId, @NotBlank String supplierInvoiceNumber,
             LocalDate billDate, LocalDate dueDate, String currency, BigDecimal exchangeRate, String notes,
-            UUID businessLineId, @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId) {
 
         SupplierBillService.BillInput toInput() {
             return new SupplierBillService.BillInput(entityId, supplierId, supplierInvoiceNumber, billDate, dueDate,

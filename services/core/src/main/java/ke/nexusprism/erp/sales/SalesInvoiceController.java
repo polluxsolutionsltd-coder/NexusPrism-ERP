@@ -11,6 +11,7 @@ import java.util.UUID;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
+import ke.nexusprism.erp.projects.ProjectLinks;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -88,6 +89,7 @@ public class SalesInvoiceController {
     @Transactional
     public SalesInvoiceService.Invoice create(@Valid @RequestBody InvoiceRequest request) {
         UUID id = invoices.createDraft(request.toInput());
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.INVOICE, id, request.projectId());
         audit.record(AuthenticatedUser.userId(), "INVOICE_DRAFTED", "sales_invoice", id, Map.of());
         return invoices.get(id);
     }
@@ -97,6 +99,7 @@ public class SalesInvoiceController {
     @Transactional
     public SalesInvoiceService.Invoice update(@PathVariable UUID id, @Valid @RequestBody InvoiceRequest request) {
         invoices.updateDraft(id, request.toInput());
+        ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.INVOICE, id, request.projectId());
         return invoices.get(id);
     }
 
@@ -208,7 +211,7 @@ public class SalesInvoiceController {
 
     public record InvoiceRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate invoiceDate,
             LocalDate dueDate, String currency, BigDecimal exchangeRate, String reference, String notes,
-            UUID businessLineId, @NotEmpty List<LineInput> lines) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId) {
 
         SalesInvoiceService.InvoiceInput toInput() {
             return new SalesInvoiceService.InvoiceInput(entityId, customerId, invoiceDate, dueDate, currency,

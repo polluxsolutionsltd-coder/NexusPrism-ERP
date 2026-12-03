@@ -51,6 +51,9 @@ export interface InvoiceHeader {
   journalEntryId: string | null;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }
 
 export interface Invoice {
@@ -77,6 +80,9 @@ export interface QuotationHeader {
   invoiceId: string | null;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }
 
 export interface Quotation {
@@ -98,6 +104,9 @@ export interface ReceiptView {
   withheldTax: number;
   businessLineId: string | null;
   businessLineName: string | null;
+  projectId?: string | null;
+  projectNumber?: string | null;
+  projectName?: string | null;
 }
 
 export interface AgingRow {

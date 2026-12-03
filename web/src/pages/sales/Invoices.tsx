@@ -73,6 +73,7 @@ export function Invoices() {
             reference: mode.invoice.header.reference ?? '',
             notes: mode.invoice.header.notes ?? '',
             businessLineId: mode.invoice.header.businessLineId ?? '',
+            projectId: mode.invoice.header.projectId ?? '',
             lines: fromServerLines(mode.invoice.lines, mode.invoice.header.businessLineId),
           }}
           onClose={() => setMode({ kind: 'view', id: mode.invoice.header.id })}
@@ -169,6 +170,7 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
             {h.kind === 'INVOICE' && <div><span>Due</span>{h.dueDate}</div>}
             <div><span>Status</span><StatusTag status={paymentStatus(h)} /></div>
             <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
+            {h.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${h.projectId}`}>{h.projectNumber} · {h.projectName}</a></div>}
             <div><span>Currency</span>{h.currency}{Number(h.exchangeRate) !== 1 && ` at ${Number(h.exchangeRate)}`}</div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.kind === 'INVOICE' && h.status === 'POSTED' && (

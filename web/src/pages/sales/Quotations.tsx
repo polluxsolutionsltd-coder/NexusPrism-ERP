@@ -31,7 +31,7 @@ export function Quotations() {
       initial={q ? {
         partyId: q.header.customerId, date: q.header.quoteDate, secondDate: q.header.validUntil, currency: q.header.currency,
         exchangeRate: String(q.header.exchangeRate), reference: q.header.reference ?? '', notes: q.header.notes ?? '',
-        businessLineId: q.header.businessLineId ?? '', lines: fromServerLines(q.lines, q.header.businessLineId),
+        businessLineId: q.header.businessLineId ?? '', projectId: q.header.projectId ?? '', lines: fromServerLines(q.lines, q.header.businessLineId),
       } : { secondDate: addDays(today(), 30) }}
       onClose={() => setMode(q ? { kind: 'view', id: q.header.id } : null)}
       onSubmit={async (v, body) => {
@@ -108,6 +108,7 @@ function QuotationDetail({ id, onClose, onEdit, onChanged }: { id: string; onClo
             <div><span>Date</span>{h.quoteDate}</div>
             <div><span>Valid until</span>{h.validUntil}</div>
             <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
+            {h.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${h.projectId}`}>{h.projectNumber} · {h.projectName}</a></div>}
             <div><span>Status</span><StatusTag status={h.status} /></div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.invoiceId && <div><span>Invoice</span><a href="#/sales/invoices">see Invoices</a></div>}

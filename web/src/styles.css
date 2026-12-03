@@ -182,3 +182,25 @@ code { font-size: 0.85rem; background: var(--np-violet-soft); padding: 0.05rem 0
   .profile { grid-template-columns: 1fr; }
   .grid-form .wide { grid-column: 1 / -1; }
 }
+
+/* Tenders and projects */
+.stage-steps { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0.5rem 0 1rem; }
+.stage-steps li { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem 0.3rem 0.35rem; border-radius: 999px; background: #f0eef5; color: var(--np-muted); font-size: 0.82rem; }
+.stage-steps li span { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: #fff; font-weight: 700; font-size: 0.72rem; }
+.stage-steps li.done { background: var(--np-violet-soft); color: var(--np-violet-dark); }
+.stage-steps li.current { background: var(--np-violet); color: #fff; font-weight: 600; }
+.stage-steps li.current span { color: var(--np-violet); }
+.stage-steps li.current.closed { background: var(--np-muted); }
+.stage-steps li.current.closed span { color: var(--np-muted); }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.6rem; margin: 0.5rem 0 1.25rem; }
+.stat-row > div { border: 1px solid var(--np-border); border-radius: 10px; padding: 0.6rem 0.8rem; background: #fff; }
+.stat-row > div.wide { grid-column: span 2; font-size: 0.88rem; }
+.stat-row span { display: block; font-size: 0.78rem; color: var(--np-muted); }
+.stat-row strong { font-size: 1.1rem; }
+.negative { color: var(--np-red); }
+.history { list-style: none; padding: 0; margin: 0 0 1.5rem; }
+.history li { border-left: 3px solid var(--np-violet-soft); padding: 0.35rem 0 0.35rem 0.8rem; margin-bottom: 0.35rem; }
+.history-note { white-space: pre-wrap; margin-top: 0.15rem; }
+.note-box { display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+.note-box input { flex: 1; }
+.detail-grid div span.tag { display: inline-block; font-size: 0.78rem; color: inherit; }

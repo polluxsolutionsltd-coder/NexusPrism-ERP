@@ -45,6 +45,7 @@ export function Bills() {
         partyId: bill.header.supplierId, date: bill.header.billDate, secondDate: bill.header.dueDate,
         currency: bill.header.currency, exchangeRate: String(bill.header.exchangeRate), notes: bill.header.notes ?? '',
         extra: bill.header.supplierInvoiceNumber, businessLineId: bill.header.businessLineId ?? '',
+        projectId: bill.header.projectId ?? '',
         lines: fromServerLines(bill.lines, bill.header.businessLineId),
       } : undefined}
       onClose={() => setMode(bill ? { kind: 'view', id: bill.header.id } : null)}
@@ -126,6 +127,7 @@ function BillDetail({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             <div><span>Due</span>{h.dueDate}</div>
             <div><span>Status</span><StatusTag status={billStatus(h)} /></div>
             <div><span>Business line</span>{h.businessLineName ?? 'Mixed or not set'}</div>
+            {h.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${h.projectId}`}>{h.projectNumber} · {h.projectName}</a></div>}
             <div><span>Currency</span>{h.currency}{Number(h.exchangeRate) !== 1 && ` at ${Number(h.exchangeRate)}`}</div>
             {h.purchaseOrderNumber && <div><span>Purchase order</span>{h.purchaseOrderNumber}</div>}
             {h.sourceInvoiceNumber && <div><span>Group invoice</span>{h.sourceInvoiceNumber} <span className="tag tone-info">intercompany</span></div>}
