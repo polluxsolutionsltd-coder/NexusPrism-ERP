@@ -58,6 +58,8 @@ public class TenantProvisioningService {
                     .query((rs, n) -> 1).single();
             jdbc.sql("SELECT seed_leave_types(:tenant)").param("tenant", tenantId)
                     .query((rs, n) -> 1).single();
+            jdbc.sql("SELECT seed_payroll_rates(:tenant)").param("tenant", tenantId)
+                    .query((rs, n) -> 1).single();
             var entity = entities.insert(request.legalEntity().code(), request.legalEntity().name(),
                     request.legalEntity().taxPin(), request.baseCurrency(), request.countryCode());
             UUID adminRoleId = roles.seedSystemRoles();

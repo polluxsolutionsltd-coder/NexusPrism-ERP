@@ -252,3 +252,10 @@ label.check input { width: auto; flex: none; }
 .file-none { margin: 0.2rem 0; font-size: 0.85rem; }
 .file-actions { white-space: nowrap; }
 .file-actions .link { margin-right: 0.6rem; }
+
+/* Payroll */
+fieldset.contents { display: contents; border: 0; margin: 0; padding: 0; }
+.warn-box { background: #fff8eb; border-color: #f0c56b; }
+.warn-box ul { margin-bottom: 0; }
+.slip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+@media (max-width: 800px) { .slip-grid { grid-template-columns: 1fr; } }
