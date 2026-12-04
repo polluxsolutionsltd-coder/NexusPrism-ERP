@@ -166,18 +166,18 @@ class RolesAndAccessTest extends ApiTestSupport {
         String admin = loginAdmin(tenant);
         UUID main = entityId(admin, "MAIN");
 
-        JsonNode created = postJson(admin, "/api/v1/roles", Map.of("name", "Site supervisor",
+        JsonNode created = postJson(admin, "/api/v1/roles", Map.of("name", "Site foreman",
                 "description", "Field lead", "permissions", List.of("projects.read", "timesheets.record", "entities.read")));
         String id = created.get("id").asString();
-        assertThat(created.get("code").asString()).isEqualTo("SITE_SUPERVISOR");
+        assertThat(created.get("code").asString()).isEqualTo("SITE_FOREMAN");
         assertThat(created.get("system").asBoolean()).isFalse();
-        send(admin, "POST", "/api/v1/roles", Map.of("name", "Site supervisor", "permissions", List.of("projects.read")), 409);
+        send(admin, "POST", "/api/v1/roles", Map.of("name", "Site foreman", "permissions", List.of("projects.read")), 409);
         send(admin, "POST", "/api/v1/roles", Map.of("name", "Bad", "permissions", List.of("projects.everything")), 400);
 
         // A role takes effect at its holder's next sign-in.
-        String sup = userWithRoles(tenant, "Sue Supervisor", "SITE_SUPERVISOR");
+        String sup = userWithRoles(tenant, "Sue Supervisor", "SITE_FOREMAN");
         send(sup, "POST", "/api/v1/projects", Map.of("entityId", main, "name", "No", "origin", "INTERNAL"), 403);
-        send(admin, "PUT", "/api/v1/roles/" + id, Map.of("name", "Site supervisor",
+        send(admin, "PUT", "/api/v1/roles/" + id, Map.of("name", "Site foreman",
                 "permissions", List.of("projects.read", "projects.manage", "timesheets.record", "entities.read")), 200);
         sup = login(tenant.slug(), "sue.supervisor@" + tenant.slug() + ".test", "a-long-password-1");
         postJson(sup, "/api/v1/projects", Map.of("entityId", main, "name", "Yes", "origin", "INTERNAL"));
@@ -218,5 +218,52 @@ class RolesAndAccessTest extends ApiTestSupport {
         send(userAdmin, "POST", "/api/v1/roles", Map.of("name", "Payroll", "permissions", List.of("payroll.approve")), 403);
         postJson(userAdmin, "/api/v1/users", Map.of("email", "z@" + tenant.slug() + ".test",
                 "fullName", "Z", "password", "a-long-password-1", "roles", List.of("SALES_VIEWER")));
+    }
+
+    @Test
+    void departmentsHaveHeadsAndSubordinatesThatAdministratorsCanReshape() throws Exception {
+        Tenant tenant = provisionTenant("hierarchy");
+        String admin = loginAdmin(tenant);
+        JsonNode roles = getJson(admin, "/api/v1/roles");
+
+        JsonNode hrHead = role(roles, "HR_MANAGER");
+        JsonNode officer = role(roles, "HR_OFFICER");
+        assertThat(hrHead.get("department").asString()).isEqualTo("Human resources");
+        assertThat(hrHead.get("reportsToId").isNull()).isTrue();
+        assertThat(officer.get("reportsToId").asString()).isEqualTo(hrHead.get("id").asString());
+        assertThat(officer.get("reportsToName").asString()).isEqualTo("HR manager");
+        assertThat(role(roles, "SITE_SUPERVISOR").get("reportsToName").asString()).isEqualTo("Project manager");
+        assertThat(role(roles, "SALES").get("name").asString()).isEqualTo("Sales executive");
+        // Every built-in role sits in a department.
+        roles.forEach(r -> assertThat(r.get("department").isNull()).as(r.get("code").asString()).isFalse());
+
+        // A new subordinate role under the HR officer, with its own title and job description.
+        String hrId = hrHead.get("id").asString();
+        String officerId = officer.get("id").asString();
+        JsonNode clerk = postJson(admin, "/api/v1/roles", Map.of("name", "HR clerk", "department", "Human resources",
+                "reportsToId", officerId, "description", "Files contracts and keeps leave records",
+                "permissions", List.of("entities.read", "hr.read")));
+        assertThat(clerk.get("reportsToName").asString()).isEqualTo("HR officer");
+
+        // No loops: the HR manager cannot report to someone below them.
+        JsonNode loop = send(admin, "PUT", "/api/v1/roles/" + hrId, Map.of("name", "HR manager", "department", "Human resources",
+                "reportsToId", clerk.get("id").asString(), "permissions", strings(hrHead.get("permissions"))), 422);
+        assertThat(loop.get("detail").asString()).contains("already reports");
+        // A role others report to cannot be removed.
+        send(admin, "DELETE", "/api/v1/roles/" + officerId, null, 422);
+
+        // The administrator's title and job description can change; its access cannot.
+        JsonNode adminRole = role(roles, "ADMIN");
+        JsonNode renamed = send(admin, "PUT", "/api/v1/roles/" + adminRole.get("id").asString(), Map.of("name", "Managing director",
+                "department", "Management", "description", "Runs the group", "permissions", strings(adminRole.get("permissions"))), 200);
+        assertThat(renamed.get("name").asString()).isEqualTo("Managing director");
+
+        // People see their own role title, department, head and job description.
+        String hannah = userWithRoles(tenant, "Hannah Officer", "HR_OFFICER");
+        JsonNode me = getJson(hannah, "/api/v1/me").get("roles").get(0);
+        assertThat(me.get("name").asString()).isEqualTo("HR officer");
+        assertThat(me.get("department").asString()).isEqualTo("Human resources");
+        assertThat(me.get("reportsTo").asString()).isEqualTo("HR manager");
+        assertThat(me.get("jobDescription").asString()).contains("employee records");
     }
 }

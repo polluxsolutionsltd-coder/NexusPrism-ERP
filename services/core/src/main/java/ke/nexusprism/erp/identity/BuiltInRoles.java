@@ -12,7 +12,7 @@ import ke.nexusprism.erp.security.Permissions;
  * their roles allows.
  *
  * <p>Seeded for new organisations by {@link RoleRepository#seedSystemRoles()} and for existing
- * ones by the V23, V25 and V27 Java migrations, both from this list.
+ * ones by the V23, V25, V27 and V29 Java migrations, both from this list.
  */
 public final class BuiltInRoles {
 
@@ -64,12 +64,12 @@ public final class BuiltInRoles {
                             + " Cannot approve, and cannot change finance or employee records",
                     List.of(ENTITIES_READ, PROJECTS_READ, PROJECTS_MANAGE, TIMESHEETS_RECORD,
                             INVENTORY_READ, SALES_READ, SERVICE_READ, HR_REQUEST)),
-            new Definition("SALES", "Sales",
+            new Definition("SALES", "Sales executive",
                     "Customers, quotations and draft invoices; can view projects, stock and service."
                             + " Posting invoices is left to finance",
                     List.of(ENTITIES_READ, SALES_READ, SALES_MANAGE, COMMISSIONS_READ,
                             PROJECTS_READ, INVENTORY_READ, SERVICE_READ, TIMESHEETS_RECORD)),
-            new Definition("PROCUREMENT", "Procurement and stores",
+            new Definition("PROCUREMENT", "Procurement manager",
                     "Suppliers, purchase orders and draft bills; receives, issues and moves stock."
                             + " Approving orders and paying suppliers is left to finance",
                     List.of(ENTITIES_READ, PURCHASING_READ, PURCHASING_MANAGE,
@@ -93,9 +93,61 @@ public final class BuiltInRoles {
                             + " Can view stock, service, sales and projects",
                     List.of(ENTITIES_READ, ENGINEERING_READ, ENGINEERING_MANAGE, ENGINEERING_APPROVE,
                             INVENTORY_READ, SERVICE_READ, SALES_READ, PROJECTS_READ, TIMESHEETS_RECORD)),
+            new Definition("ACCOUNTS_ASSISTANT", "Accounts assistant",
+                    "Captures customers, suppliers, draft invoices and draft bills for the accountant to post."
+                            + " Can view the books. Cannot post, pay or approve",
+                    List.of(ENTITIES_READ, ACCOUNTING_READ, SALES_READ, SALES_MANAGE,
+                            PURCHASING_READ, PURCHASING_MANAGE)),
+            new Definition("HR_OFFICER", "HR officer",
+                    "Keeps employee records, leave settings and certifications up to date for the HR manager."
+                            + " Cannot approve leave or see payroll",
+                    List.of(ENTITIES_READ, HR_READ, HR_MANAGE, TIMESHEETS_RECORD)),
+            new Definition("SITE_SUPERVISOR", "Site supervisor",
+                    "Leads work on site: views the projects they work on, books hours and asks HR for changes"
+                            + " to their team's records. Cannot change projects, finance or employee records",
+                    List.of(ENTITIES_READ, PROJECTS_READ, TIMESHEETS_RECORD, INVENTORY_READ, HR_READ, HR_REQUEST)),
+            new Definition("SALES_MANAGER", "Sales manager",
+                    "Heads sales: customers, quotations, draft invoices and commission agreements; views projects,"
+                            + " stock and service. Posting invoices is left to finance",
+                    List.of(ENTITIES_READ, SALES_READ, SALES_MANAGE, COMMISSIONS_READ, COMMISSIONS_MANAGE,
+                            PROJECTS_READ, INVENTORY_READ, SERVICE_READ, TIMESHEETS_RECORD)),
+            new Definition("STOREKEEPER", "Storekeeper",
+                    "Receives, issues, returns and transfers stock in the stores. Can view purchase orders"
+                            + " and projects. Cannot adjust stock or buy",
+                    List.of(ENTITIES_READ, INVENTORY_READ, INVENTORY_MANAGE, PURCHASING_READ, PROJECTS_READ,
+                            TIMESHEETS_RECORD)),
             new Definition("STAFF", "Staff (self-service)",
                     "Their own leave and payslips, and booking their own hours on projects. Nothing else",
                     List.of(ENTITIES_READ, TIMESHEETS_RECORD)));
+
+    /** Where a built-in role sits: its department and the role it reports to (null for a department head). */
+    public record Place(String department, String reportsTo) {
+    }
+
+    /**
+     * The departments and who reports to whom. Each department has one head; everyone else reports
+     * up the chain to it. Administrators can move roles, rename departments and add roles of their own.
+     */
+    public static final java.util.Map<String, Place> HIERARCHY = java.util.Map.ofEntries(
+            java.util.Map.entry(RoleRepository.ADMIN, new Place("Management", null)),
+            java.util.Map.entry(RoleRepository.VIEWER, new Place("Management", RoleRepository.ADMIN)),
+            java.util.Map.entry("STAFF", new Place("Management", RoleRepository.ADMIN)),
+            java.util.Map.entry("FINANCE_MANAGER", new Place("Finance", null)),
+            java.util.Map.entry("ACCOUNTANT", new Place("Finance", "FINANCE_MANAGER")),
+            java.util.Map.entry("ACCOUNTS_ASSISTANT", new Place("Finance", "ACCOUNTANT")),
+            java.util.Map.entry("HR_MANAGER", new Place("Human resources", null)),
+            java.util.Map.entry("HR_OFFICER", new Place("Human resources", "HR_MANAGER")),
+            java.util.Map.entry("PROJECTS_DIRECTOR", new Place("Projects", null)),
+            java.util.Map.entry("PROJECT_MANAGER", new Place("Projects", "PROJECTS_DIRECTOR")),
+            java.util.Map.entry("SITE_SUPERVISOR", new Place("Projects", "PROJECT_MANAGER")),
+            java.util.Map.entry("SALES_MANAGER", new Place("Sales", null)),
+            java.util.Map.entry("SALES", new Place("Sales", "SALES_MANAGER")),
+            java.util.Map.entry("PROCUREMENT", new Place("Procurement and stores", null)),
+            java.util.Map.entry("STOREKEEPER", new Place("Procurement and stores", "PROCUREMENT")),
+            java.util.Map.entry("SERVICE_MANAGER", new Place("Service", null)),
+            java.util.Map.entry("FIELD_TECHNICIAN", new Place("Service", "SERVICE_MANAGER")),
+            java.util.Map.entry("ENGINEERING_MANAGER", new Place("Engineering", null)),
+            java.util.Map.entry("ENGINEER", new Place("Engineering", "ENGINEERING_MANAGER")));
 
     public static List<Definition> all() {
         var list = new java.util.ArrayList<Definition>();

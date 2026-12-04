@@ -4,16 +4,21 @@ import { StatusTag } from '../components/ui';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { CompanyProfile } from './CompanyProfile';
 import { Users } from './Users';
-import { MyAccess, RolesAndPermissions } from './Roles';
+import { RolesAndPermissions } from './Roles';
+import { MyProfile } from './Profile';
 
 export function Overview() {
   const { entities, can } = useSession();
   const [profileId, setProfileId] = useState<string | null>(null);
   const profile = entities.find((e) => e.id === profileId) ?? null;
 
+  // Company details (tax PIN, locked books) are for administrators and finance; everyone else
+  // sees their own profile and the parts of the ERP their roles open.
+  const companies = can('entities.manage') || can('accounting.read');
   return (
     <>
-      <section>
+      <MyProfile />
+      {companies && <section>
         <h2>Companies</h2>
         {profile && <CompanyProfile key={profile.id} entity={profile} onClose={() => setProfileId(null)} />}
         <p className="muted small">Select a company to see its profile, logo and the details printed on its documents.</p>
@@ -31,11 +36,10 @@ export function Overview() {
             ))}
           </tbody>
         </table>
-      </section>
+      </section>}
 
       {can('users.read') && <Users />}
       {can('roles.read') && <RolesAndPermissions />}
-      <MyAccess />
     </>
   );
 }
