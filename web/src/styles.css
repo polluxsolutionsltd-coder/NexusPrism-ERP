@@ -262,3 +262,5 @@ fieldset.contents { display: contents; border: 0; margin: 0; padding: 0; }
 .pending-files { border: 1px dashed var(--np-violet-soft); border-radius: 8px; padding: 0.6rem 0.8rem; }
 .pending-files table { margin-top: 0.4rem; }
 .pending-files select { width: 100%; }
+table.compact { width: auto; min-width: 24rem; }
+table.compact input { width: 6rem; }

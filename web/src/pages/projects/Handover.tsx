@@ -49,6 +49,7 @@ function HandoverDetail({ projectId, id, onEdit, onChanged }: { projectId: strin
   const ho = useLoad(() => api.get<HandoverData>(base), [id]);
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const h = ho.data?.header;
   return (
     <Panel title={h ? `Handover ${h.number}` : 'Handover'} onClose={() => go(projectId)}>
@@ -84,6 +85,20 @@ function HandoverDetail({ projectId, id, onEdit, onChanged }: { projectId: strin
                 ho.reload();
                 onChanged();
               }} />
+          )}
+          {h.status === 'SIGNED' && can('service.manage') && (
+            <div className="form-actions">
+              {notice && <p className="success">{notice}</p>}
+              <button className="secondary" onClick={async () => {
+                setError(null);
+                try {
+                  const res = await api.post<{ added: number; alreadyListed: number }>('/api/v1/service/assets/from-handover', { handoverId: id });
+                  setNotice(res.added === 0
+                    ? 'Everything in this handover is already in the installed base.'
+                    : `${res.added} assets added to the installed base${res.alreadyListed ? ` (${res.alreadyListed} were already there)` : ''}. See Service > Installed base.`);
+                } catch (err) { setError((err as Error).message); }
+              }}>Add to installed base</button>
+            </div>
           )}
           {h.status === 'DRAFT' && can('projects.manage') && !signing && (
             <div className="form-actions">

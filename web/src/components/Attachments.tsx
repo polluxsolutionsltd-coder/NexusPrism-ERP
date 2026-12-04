@@ -104,7 +104,7 @@ export function fileSize(bytes: number) {
  * is grouped by stage.
  */
 export function Attachments({ recordType, recordId, manage, stages, path, currentStage, intro }: {
-  recordType: 'PROJECT' | 'TENDER' | 'CUSTOMER' | 'SUPPLIER' | 'QUOTATION' | 'INVOICE' | 'PURCHASE_ORDER' | 'BILL' | 'EMPLOYEE';
+  recordType: 'PROJECT' | 'TENDER' | 'CUSTOMER' | 'SUPPLIER' | 'QUOTATION' | 'INVOICE' | 'PURCHASE_ORDER' | 'BILL' | 'EMPLOYEE' | 'ASSET' | 'SERVICE_CONTRACT';
   recordId: string;
   manage: boolean;
   /** All stages of the record, in order, with their names. */
