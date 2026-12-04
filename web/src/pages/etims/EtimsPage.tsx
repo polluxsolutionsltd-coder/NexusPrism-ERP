@@ -26,6 +26,18 @@ export function EtimsPage() {
     }
   }
 
+  const pack = entity!.countryPack;
+  if (pack && pack.code !== 'KE') {
+    return (
+      <>
+        <PageHeader title={`KRA eTIMS · ${entity!.name}`} />
+        <p className="notice">
+          eTIMS is Kenya's system. {entity!.name} is registered in {pack.name}
+          {pack.eInvoicing ? `, where fiscal invoices go through ${pack.eInvoicing}; the ERP does not connect to it yet, so issue them there.` : '.'}
+        </p>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title={`KRA eTIMS · ${entity!.name}`}>

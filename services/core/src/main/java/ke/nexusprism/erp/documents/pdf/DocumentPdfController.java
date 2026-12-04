@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import ke.nexusprism.erp.commissions.CommissionService;
+import ke.nexusprism.erp.countries.CountryPack;
+import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.TaxCode;
 import ke.nexusprism.erp.documents.pdf.PrintableDocument.Company;
 import ke.nexusprism.erp.documents.pdf.PrintableDocument.Etims;
@@ -108,13 +110,13 @@ public class DocumentPdfController {
         fields.add(new Field("Reference", h.reference()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
         var lines = q.lines().stream()
-                .map(l -> line(l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
+                .map(l -> line(CountryPacks.of(entity.countryCode()), l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
                         l.discountPercent(), l.taxCode(), l.netAmount()))
                 .toList();
         String watermark = h.status().equals("DECLINED") ? "DECLINED" : null;
         var doc = new PrintableDocument(company(entity), "QUOTATION", h.number(), watermark, "Prepared for",
                 customer(h.customerId()), fields, lines, null, h.currency(),
-                standardTotals(h.currency(), h.subtotal(), h.taxTotal(), h.total()), h.notes(),
+                standardTotals(CountryPacks.of(entity.countryCode()), h.currency(), h.subtotal(), h.taxTotal(), h.total()), h.notes(),
                 entity.paymentDetails(), null, List.of());
         return respond(doc, entity, download);
     }
@@ -143,10 +145,10 @@ public class DocumentPdfController {
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
 
         var lines = inv.lines().stream()
-                .map(l -> line(l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
+                .map(l -> line(CountryPacks.of(entity.countryCode()), l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
                         l.discountPercent(), l.taxCode(), l.netAmount()))
                 .toList();
-        var totals = new ArrayList<>(standardTotals(h.currency(), h.subtotal(), h.taxTotal(), h.total()));
+        var totals = new ArrayList<>(standardTotals(CountryPacks.of(entity.countryCode()), h.currency(), h.subtotal(), h.taxTotal(), h.total()));
         if (!credit && posted && (h.amountPaid().signum() > 0 || h.amountCredited().signum() > 0)) {
             if (h.amountPaid().signum() > 0) {
                 totals.add(new Field("Paid", money(h.amountPaid().negate())));
@@ -221,7 +223,7 @@ public class DocumentPdfController {
                     + (h.approvedAt() != null ? ", " + date(h.approvedAt().atZoneSameInstant(NAIROBI).toLocalDate()) : "")));
         }
         var lines = po.lines().stream()
-                .map(l -> line(l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
+                .map(l -> line(CountryPacks.of(entity.countryCode()), l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
                         l.discountPercent(), l.taxCode(), l.netAmount()))
                 .toList();
         String watermark = switch (h.status()) {
@@ -231,7 +233,7 @@ public class DocumentPdfController {
         };
         var doc = new PrintableDocument(company(entity), "PURCHASE ORDER", h.number(), watermark, "Supplier",
                 supplier(h.supplierId()), fields, lines, null, h.currency(),
-                standardTotals(h.currency(), h.subtotal(), h.taxTotal(), h.total()), h.notes(), null, null,
+                standardTotals(CountryPacks.of(entity.countryCode()), h.currency(), h.subtotal(), h.taxTotal(), h.total()), h.notes(), null, null,
                 List.of("Prepared by", "Authorised by"));
         return respond(doc, entity, download);
     }
@@ -251,10 +253,10 @@ public class DocumentPdfController {
         fields.add(new Field("Business line", h.businessLineName()));
         fields.add(new Field("Currency", currencyNote(h.currency(), entity.baseCurrency(), h.exchangeRate())));
         var lines = bill.lines().stream()
-                .map(l -> line(l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
+                .map(l -> line(CountryPacks.of(entity.countryCode()), l.lineNo(), l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
                         l.discountPercent(), l.taxCode(), l.netAmount()))
                 .toList();
-        var totals = new ArrayList<>(standardTotals(h.currency(), h.subtotal(), h.taxTotal(), h.total()));
+        var totals = new ArrayList<>(standardTotals(CountryPacks.of(entity.countryCode()), h.currency(), h.subtotal(), h.taxTotal(), h.total()));
         if (h.status().equals("POSTED") && (h.amountPaid().signum() > 0 || h.amountCredited().signum() > 0)) {
             if (h.amountPaid().signum() > 0) {
                 totals.add(new Field("Paid", money(h.amountPaid().negate())));
@@ -621,7 +623,9 @@ public class DocumentPdfController {
 
     private Company company(LegalEntityRepository.LegalEntity e) {
         byte[] logo = e.hasLogo() ? entities.findLogo(e.id()).map(LegalEntityRepository.Logo::image).orElse(null) : null;
-        return new Company(e.name(), e.taxPin(), e.address(), e.phone(), e.email(), e.website(), logo);
+        var pack = CountryPacks.of(e.countryCode());
+        return new Company(e.name(), e.taxPin(), e.address(), e.phone(), e.email(), e.website(), logo,
+                pack.taxIdLabel(), pack.taxName());
     }
 
     private Party customer(UUID id) {
@@ -672,25 +676,16 @@ public class DocumentPdfController {
     // Formatting
     // ---------------------------------------------------------------------------------
 
-    private static Line line(int no, String itemCode, String description, BigDecimal qty, BigDecimal price,
+    private static Line line(CountryPack pack, int no, String itemCode, String description, BigDecimal qty, BigDecimal price,
             BigDecimal discount, String taxCode, BigDecimal net) {
         String disc = discount == null || discount.signum() == 0 ? null : quantity(discount) + "%";
-        return new Line(String.valueOf(no), itemCode, description, quantity(qty), money(price), disc, tax(taxCode), money(net));
+        return new Line(String.valueOf(no), itemCode, description, quantity(qty), money(price), disc, pack.shortLabel(TaxCode.parse(taxCode)), money(net));
     }
 
-    private static List<Field> standardTotals(String currency, BigDecimal subtotal, BigDecimal tax, BigDecimal total) {
-        return List.of(new Field("Subtotal", money(subtotal)), new Field("VAT", money(tax)),
+    private static List<Field> standardTotals(CountryPack pack, String currency, BigDecimal subtotal, BigDecimal tax,
+            BigDecimal total) {
+        return List.of(new Field("Subtotal", money(subtotal)), new Field(pack.taxName(), money(tax)),
                 new Field("Total (" + currency + ")", money(total)));
-    }
-
-    private static String tax(String code) {
-        return switch (TaxCode.parse(code)) {
-            case A -> "Exempt";
-            case B -> "16%";
-            case C -> "0%";
-            case D -> "Non-VAT";
-            case E -> "8%";
-        };
     }
 
     private static String currencyNote(String currency, String base, BigDecimal rate) {

@@ -275,7 +275,12 @@ public class PayrollRunController {
     @PreAuthorize("hasAuthority('payroll.manage')")
     @Transactional
     public RunDetail create(@Valid @RequestBody RunRequest r) {
-        entities.require(r.entityId());
+        var entity = entities.require(r.entityId());
+        var pack = ke.nexusprism.erp.countries.CountryPacks.of(entity.countryCode());
+        if (!pack.payroll()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Payroll for companies in " + pack.name()
+                    + " is not available yet; the statutory deductions built in are Kenya's");
+        }
         LocalDate period = r.period().withDayOfMonth(1);
         if (r.payDate().isBefore(period)) {
             throw unprocessable("The pay date is before the month being paid");

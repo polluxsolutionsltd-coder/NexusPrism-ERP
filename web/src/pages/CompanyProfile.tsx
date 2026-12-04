@@ -86,7 +86,7 @@ export function CompanyProfile({ entity, onClose }: { entity: LegalEntity; onClo
 
         <form className="grid-form" onSubmit={save}>
           <label>Company name<input value={form.name} onChange={set('name')} required disabled={!canEdit} /></label>
-          <label>KRA PIN<input value={form.taxPin} onChange={set('taxPin')} placeholder="e.g. P051234567X" disabled={!canEdit} /></label>
+          <label>{entity.countryPack?.taxIdLabel ?? 'Tax number'}<input value={form.taxPin} onChange={set('taxPin')} placeholder={entity.countryCode === 'KE' ? 'e.g. P051234567X' : undefined} disabled={!canEdit} /></label>
           <label className="wide">Address<textarea rows={2} value={form.address} onChange={set('address')} placeholder="Building, street, P.O. Box, town" disabled={!canEdit} /></label>
           <label>Phone<input value={form.phone} onChange={set('phone')} disabled={!canEdit} /></label>
           <label>Email<input type="email" value={form.email} onChange={set('email')} disabled={!canEdit} /></label>

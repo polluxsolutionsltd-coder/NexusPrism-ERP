@@ -191,3 +191,41 @@ API: `GET /api/v1/accounting/consolidation?from&to`, and `GET`/`PUT
 /api/v1/accounting/consolidation/rates` and `DELETE
 /api/v1/accounting/consolidation/rates/{currency}/{periodEnd}`. Database:
 `V32__consolidation.sql`.
+
+## Part 5: country packs, sales tax
+
+Each company now follows the rules of its own country. A **country pack** says what the
+sales tax is called and its rates, what the tax number is called, which tax authority
+collects it, which e-invoicing system applies there, and whether the ERP can run payroll
+there yet. Packs exist for Kenya, Uganda, Tanzania, Rwanda, Ethiopia, Djibouti and
+Somaliland (code `XS`, as Somaliland has no ISO code):
+
+| Country | Tax | Standard | Reduced | Tax number | E-invoicing |
+|---|---|---|---|---|---|
+| Kenya | VAT | 16% | 8% (petroleum) | KRA PIN | KRA eTIMS, built in |
+| Uganda | VAT | 18% | none | TIN | URA EFRIS, outside the ERP |
+| Tanzania | VAT | 18% (mainland) | none | TIN | TRA VFD/EFD, outside the ERP |
+| Rwanda | VAT | 18% | none | TIN | RRA EBM, outside the ERP |
+| Ethiopia | VAT | 15% | none | TIN | none |
+| Djibouti | TVA | 10% | none | NIF | none |
+| Somaliland | GST | 5% | none | TIN | none |
+
+Document lines keep the same tax codes everywhere (A exempt, B standard, C zero-rated, D
+outside the tax, E reduced), so an item is set up once for the whole group and each company
+applies its own rate: code B is 16% on a Kenyan invoice and 18% on a Ugandan one. A code the
+country does not have, such as E in Uganda, is refused, and the line editor only offers the
+codes the company can use. Printed documents use the country's words ("TIN", "TVA"). A
+company in a country with no pack yet can still keep books, but only with exempt,
+zero-rated and non-taxable lines.
+
+Companies are added from **Overview → Add a company**, choosing the country (which fills in
+its usual currency). eTIMS can only be switched on for Kenyan companies, and payroll runs
+are refused for companies outside Kenya until their payroll packs are built (part 6).
+
+Rates are as checked in December 2026 and live in `countries/CountryPacks.java`; a change in
+the law is a new release. Not covered yet: Tanzania's Zanzibar rate and the planned 16%
+rate for electronic payments, Somaliland's announced cut to 2.5%, withholding tax rates
+outside Kenya, and connections to EFRIS, VFD/EFD and EBM.
+
+API: `GET /api/v1/country-packs`; each company returned by `/api/v1/legal-entities` carries
+its `countryPack`.

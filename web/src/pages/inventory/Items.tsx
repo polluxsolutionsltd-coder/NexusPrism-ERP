@@ -4,7 +4,7 @@ import { useLoad } from '../../hooks';
 import { money } from '../../format';
 import { AmountInput } from '../../components/AmountInput';
 import { BusinessLineSelect } from '../../components/pickers';
-import { TAX_CODES } from '../../components/LineEditor';
+import { useTaxCodes } from '../../components/LineEditor';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import type { BusinessLine } from '../accounting/types';
 import { qty, type Item } from './types';
@@ -21,6 +21,7 @@ const TRACKING: [string, string][] = [
 ];
 
 export function Items() {
+  const taxCodes = useTaxCodes();
   const { api, entity, can } = useSession();
   const list = useLoad(() => api.get<Item[]>(`/api/v1/inventory/items?entityId=${entity!.id}`), [entity!.id]);
   const lines = useLoad(() => api.get<BusinessLine[]>('/api/v1/accounting/business-lines'), []);
@@ -92,7 +93,7 @@ export function Items() {
             <label>Category<input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Cabling, Active, Power…" /></label>
             <label>VAT
               <select value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })}>
-                {TAX_CODES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+                {taxCodes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
               </select>
             </label>
             <label>Selling price<AmountInput value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: e.target.value })} /></label>

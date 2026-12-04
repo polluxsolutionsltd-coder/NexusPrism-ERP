@@ -5,7 +5,7 @@ import { qs } from '../../api';
 import { money, today } from '../../format';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag, Tabs } from '../../components/ui';
 import { BusinessLineFilter } from '../../components/pickers';
-import { TAX_CODES } from '../../components/LineEditor';
+import { useTaxCodes } from '../../components/LineEditor';
 import { DocumentActions } from '../../components/DocumentActions';
 import { useAccountingLookups } from '../accounting/lookups';
 import { AgreementForm } from './AgreementForm';
@@ -121,6 +121,7 @@ function CommissionList() {
 }
 
 function PayoutForm({ agent, onClose, onDone }: { agent: AgentSummary; onClose: () => void; onDone: () => void }) {
+  const taxCodes = useTaxCodes();
   const { api, entity } = useSession();
   const [f, setF] = useState({ billDate: today(), supplierInvoiceNumber: '', taxCode: 'D' });
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +157,7 @@ function PayoutForm({ agent, onClose, onDone }: { agent: AgentSummary; onClose: 
           <label>Agent's invoice no.<input value={f.supplierInvoiceNumber} onChange={(e) => setF({ ...f, supplierInvoiceNumber: e.target.value })} placeholder="Leave blank to number it" /></label>
           <label>Tax
             <select value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: e.target.value })}>
-              {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}{code === 'D' ? ' (agent not VAT registered)' : ''}</option>)}
+              {taxCodes.map(([code, label]) => <option key={code} value={code}>{code} · {label}{code === 'D' ? ' (agent not VAT registered)' : ''}</option>)}
             </select>
           </label>
         </div>
