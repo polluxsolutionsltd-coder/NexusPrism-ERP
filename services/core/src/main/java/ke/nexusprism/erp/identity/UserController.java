@@ -63,6 +63,7 @@ public class UserController {
     @Transactional
     public UserRepository.UserSummary create(@Valid @RequestBody CreateUser request) {
         List<UUID> roleIds = roleIds(request.roles());
+        RoleController.requireHeldByCaller(roles.permissionsOf(request.roles()));
         String email = request.email().trim().toLowerCase();
         if (users.findCredentials(email).isPresent()) {
             throw emailTaken(email);
@@ -91,6 +92,9 @@ public class UserController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Status is ACTIVE or DISABLED");
         }
         List<UUID> roleIds = roleIds(request.roles());
+        // Roles the user already has may stay; new ones may only carry access the caller has.
+        RoleController.requireHeldByCaller(roles.permissionsOf(
+                request.roles().stream().filter(r -> !current.roles().contains(r)).toList()));
         boolean self = id.equals(AuthenticatedUser.userId());
         boolean staysAdmin = "ACTIVE".equals(status) && request.roles().contains(RoleRepository.ADMIN);
         if (self && !"ACTIVE".equals(status)) {
@@ -133,13 +137,6 @@ public class UserController {
     private static ApiException emailTaken(String email) {
         return new ApiException(HttpStatus.CONFLICT, "There is already a user with the email " + email
                 + ". Each sign-in needs its own email address; to change that user, edit them in the users list");
-    }
-
-    @GetMapping("/roles")
-    @PreAuthorize("hasAuthority('roles.read')")
-    @Transactional(readOnly = true)
-    public List<RoleRepository.Role> roles() {
-        return roles.findAll();
     }
 
     public record CreateUser(

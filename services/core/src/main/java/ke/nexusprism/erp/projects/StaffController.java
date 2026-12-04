@@ -110,6 +110,16 @@ public class StaffController {
     public Staff update(@PathVariable UUID id, @Valid @RequestBody StaffRequest r) {
         Staff current = find(id);
         validate(r);
+        // Rates belong to projects; who the person is and whether they still work here belong to HR.
+        boolean hrChange = !current.name().equals(r.name().trim())
+                || !java.util.Objects.equals(current.jobTitle(), Delivery.blankToNull(r.jobTitle()))
+                || !java.util.Objects.equals(current.userId(), r.userId())
+                || (r.isActive() != null && r.isActive() != current.isActive());
+        if (hrChange && !hasAuthority(ke.nexusprism.erp.security.Permissions.HR_MANAGE)) {
+            throw new ke.nexusprism.erp.web.ApiException(HttpStatus.FORBIDDEN,
+                    "Name, job title, sign-in and status are part of the employee record, which HR keeps."
+                            + " Change the rates here, and ask HR for the rest from People > Employees");
+        }
         try {
             jdbc.sql("""
                     UPDATE staff SET name = :name, job_title = :title, cost_rate = :cost, charge_rate = :charge,
@@ -128,6 +138,11 @@ public class StaffController {
             throw duplicate(r);
         }
         return find(id);
+    }
+
+    private static boolean hasAuthority(String permission) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> permission.equals(a.getAuthority()));
     }
 
     private static void validate(StaffRequest r) {

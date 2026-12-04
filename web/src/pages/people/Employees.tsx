@@ -6,6 +6,8 @@ import { Attachments } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import { label } from '../projects/types';
 import { UserForm } from '../Users';
+import type { Role } from '../../permissions';
+import { ChangeRequests } from './ChangeRequests';
 import { BalancesTable } from './MyLeave';
 import { CERT_STATE, EMPLOYMENT_TYPES, days, type Adjustment, type Certification, type Employee, type EmployeeDetail, type LeaveType } from './types';
 
@@ -55,8 +57,10 @@ function EmployeeView({ id, all, onChanged }: { id: string; all: Employee[]; onC
   const [year, setYear] = useState(new Date().getFullYear());
   const isNew = id === 'new';
   const d = useLoad(() => (isNew ? undefined : api.get<EmployeeDetail>(`/api/v1/hr/employees/${id}?year=${year}`)), [id, year]);
-  const [editing, setEditing] = useState(isNew);
+  const [editing, setEditing] = useState<boolean | 'request'>(isNew);
+  const [notice, setNotice] = useState<string | null>(null);
   const manage = can('hr.manage');
+  const canRequest = !manage && can('hr.request');
   if (isNew) return <EmployeeForm all={all} onClose={() => go()} onSaved={(e) => { onChanged(); go(e.id); }} />;
   if (d.error) return <ErrorText error={d.error} />;
   if (!d.data) return <Loading />;
@@ -66,8 +70,19 @@ function EmployeeView({ id, all, onChanged }: { id: string; all: Employee[]; onC
       <PageHeader title={`${e.code} · ${e.name}`}>
         <button className="secondary" onClick={() => go()}>All employees</button>
         {manage && !editing && <button onClick={() => setEditing(true)}>Edit details</button>}
+        {canRequest && !editing && <button onClick={() => { setNotice(null); setEditing('request'); }}>Ask HR to change details</button>}
       </PageHeader>
-      {editing ? (
+      {!manage && (
+        <p className="inline-note" style={{ marginBottom: '0.75rem' }}>
+          Employee records are kept by HR.{canRequest ? ' You can ask for a change: it is made only when HR approves it.' : ' You can view this record but not change it.'}
+        </p>
+      )}
+      {notice && <p className="inline-note"><strong>{notice}</strong></p>}
+      {(manage || can('hr.request')) && <ChangeRequests key={`${id}-${notice ?? ''}`} staffId={id} onDecided={() => { d.reload(); onChanged(); }} />}
+      {editing === 'request' ? (
+        <EmployeeForm employee={e} all={all} request onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); setNotice('Sent to HR. The record will change once HR approves it.'); }} />
+      ) : editing ? (
         <EmployeeForm employee={e} all={all} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); d.reload(); onChanged(); }} />
       ) : (
         <div className="detail-grid">
@@ -121,9 +136,13 @@ const blankEmployee = {
   managerId: '', userId: '',
 };
 
-function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee; all: Employee[]; onClose: () => void; onSaved: (e: Employee) => void }) {
+function EmployeeForm({ employee, all, request, onClose, onSaved }: {
+  employee?: Employee; all: Employee[]; request?: boolean; onClose: () => void; onSaved: (e: Employee) => void;
+}) {
   const { api, entity, can } = useSession();
   const users = useLoad(() => (can('users.read') ? api.get<UserSummary[]>('/api/v1/users') : undefined), []);
+  const roles = useLoad(() => (can('roles.read') ? api.get<Role[]>('/api/v1/roles') : undefined), []);
+  const [reason, setReason] = useState('');
   const [newSignIn, setNewSignIn] = useState(false);
   const [f, setF] = useState(() => {
     if (!employee) return blankEmployee;
@@ -139,6 +158,11 @@ function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee
     const body: Record<string, string | null> = { entityId: entity!.id };
     for (const [k, v] of Object.entries(f)) body[k] = v.trim() === '' ? null : v.trim();
     try {
+      if (request && employee) {
+        await api.post(`/api/v1/hr/employees/${employee.id}/change-requests`, { changes: body, reason: reason.trim() });
+        onSaved(employee);
+        return;
+      }
       const saved = employee
         ? await api.put<EmployeeDetail>(`/api/v1/hr/employees/${employee.id}`, body)
         : await api.post<EmployeeDetail>('/api/v1/hr/employees', body);
@@ -151,10 +175,12 @@ function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee
   // Sign-ins already linked to another employee of this company cannot be picked again.
   const linked = new Set(all.filter((x) => x.userId && x.id !== employee?.id).map((x) => x.userId!));
   return (
-    <Panel title={employee ? `Edit ${employee.name}` : 'New employee'} onClose={onClose}>
+    <Panel title={request ? `Ask HR to change ${employee!.name}'s record` : employee ? `Edit ${employee.name}` : 'New employee'} onClose={onClose}>
+      {request && <p className="inline-note">Change what needs changing and say why. HR will see exactly what you changed and approve or reject it; the record stays as it is until then.</p>}
       {newSignIn && (
         <UserForm
-          roles={[]}
+          roles={roles.data ?? []}
+          defaultRole="STAFF"
           initial={{ fullName: f.name, email: f.email }}
           onClose={() => setNewSignIn(false)}
           onSaved={(u) => { setNewSignIn(false); users.reload(); setF((cur) => ({ ...cur, userId: u.id })); }}
@@ -203,8 +229,9 @@ function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee
             <label className="wide">Reason for leaving<input value={f.endReason} onChange={set('endReason')} placeholder="e.g. Resigned, end of contract" /></label>
           </>
         )}
+        {request && <label className="full">Why is this change needed?<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Promoted to senior technician from 1 December" required /></label>}
         <ErrorText error={error} />
-        <div className="form-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button type="submit">Save employee</button></div>
+        <div className="form-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button type="submit">{request ? 'Send to HR for approval' : 'Save employee'}</button></div>
       </form>
     </Panel>
   );

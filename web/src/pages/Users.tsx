@@ -3,8 +3,8 @@ import { useSession } from '../session';
 import { useLoad } from '../hooks';
 import type { UserSummary } from '../api';
 import { Empty, ErrorText, Panel, StatusTag } from '../components/ui';
-
-interface Role { id: string; code: string; name: string }
+import { accessIn, type Role } from '../permissions';
+import { AccessCell } from './Roles';
 
 /** Anyone in the list can sign in with their email; admins add people, change roles, disable and reset passwords. */
 export function Users() {
@@ -41,7 +41,7 @@ export function Users() {
             {users.data.map((u) => (
               <tr key={u.id} onClick={manage ? () => setForm(u) : undefined} className={u.status === 'ACTIVE' ? '' : 'inactive'}>
                 <td>{u.fullName}{u.id === me.user.id && <span className="muted small"> (you)</span>}</td><td>{u.email}</td>
-                <td>{u.roles.map((r) => <span key={r} className={`tag ${r === 'ADMIN' ? 'tag-admin' : 'tag-viewer'}`}>{r}</span>)}</td>
+                <td>{u.roles.map((r) => <span key={r} className={`tag ${r === 'ADMIN' ? 'tag-admin' : 'tag-viewer'}`}>{roles.data?.find((x) => x.code === r)?.name ?? r}</span>)}</td>
                 <td>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}</td>
                 <td><StatusTag status={u.status} /></td>
               </tr>
@@ -54,20 +54,25 @@ export function Users() {
 }
 
 /** Adds a user, or edits one. Also used from the employee form to create a sign-in for an employee. */
-export function UserForm({ user, roles, self, initial, onClose, onSaved }: {
-  user?: UserSummary; roles: Role[]; self?: boolean;
+export function UserForm({ user, roles, self, initial, defaultRole, onClose, onSaved }: {
+  user?: UserSummary; roles: Role[]; self?: boolean; defaultRole?: string;
   initial?: { fullName?: string; email?: string };
   onClose: () => void; onSaved: (u: UserSummary) => void;
 }) {
-  const { api } = useSession();
+  const { api, catalog } = useSession();
   const [fullName, setFullName] = useState(user?.fullName ?? initial?.fullName ?? '');
   const [email, setEmail] = useState(user?.email ?? initial?.email ?? '');
   const [password, setPassword] = useState('');
-  const [picked, setPicked] = useState<string[]>(user?.roles ?? ['VIEWER']);
+  const [picked, setPicked] = useState<string[]>(user?.roles ?? [defaultRole && roles.some((r) => r.code === defaultRole) ? defaultRole : 'VIEWER']);
   const [status, setStatus] = useState(user?.status ?? 'ACTIVE');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const roleList = roles.length ? roles : [{ id: 'ADMIN', code: 'ADMIN', name: 'Administrator' }, { id: 'VIEWER', code: 'VIEWER', name: 'Read-only viewer' }];
+  const roleList: Role[] = roles.length ? roles : [
+    { id: 'ADMIN', code: 'ADMIN', name: 'Group administrator', description: 'Can see and change everything', permissions: [], system: true, users: 0 },
+    { id: 'VIEWER', code: 'VIEWER', name: 'Read-only viewer', description: 'Can look but not change anything', permissions: [], system: true, users: 0 },
+  ];
+  // Everything the picked roles allow between them, to show before saving.
+  const combined = new Set(roleList.filter((r) => picked.includes(r.code)).flatMap((r) => r.permissions));
   const toggle = (code: string) => setPicked(picked.includes(code) ? picked.filter((c) => c !== code) : [...picked, code]);
 
   async function run(fn: () => Promise<UserSummary>) {
@@ -112,14 +117,23 @@ export function UserForm({ user, roles, self, initial, onClose, onSaved }: {
           </label>
         )}
         <fieldset className="full roles">
-          <legend>Roles</legend>
+          <legend>Roles: what this person can do</legend>
           {roleList.map((r) => (
-            <label key={r.code} className="check">
+            <label key={r.code} className="role-pick">
               <input type="checkbox" checked={picked.includes(r.code)} onChange={() => toggle(r.code)} disabled={self && r.code === 'ADMIN'} />
-              {r.name} <span className="muted small">({r.code})</span>
+              <span><strong>{r.name}</strong></span>
+              {r.description && <small>{r.description}</small>}
             </label>
           ))}
-          <p className="muted small">Administrators can do everything. Read-only viewers can look but not change anything. A change takes effect the next time the person signs in.</p>
+          {roles.length > 0 && catalog.length > 0 && (
+            <>
+              <p className="muted small">With {picked.length === 1 ? 'this role' : 'these roles'} they will have:</p>
+              <div className="access-summary">
+                {catalog.map((m) => <span key={m.key} className="mod">{m.name} <AccessCell access={accessIn(m, combined)} /></span>)}
+              </div>
+            </>
+          )}
+          <p className="muted small">Someone with several roles can do whatever any of them allows. A change takes effect the next time the person signs in. See Roles and permissions below for the detail of each role.</p>
         </fieldset>
         {user && (
           <label>Status

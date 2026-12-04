@@ -34,3 +34,9 @@ export const CERT_STATE: Record<string, [string, string]> = {
   EXPIRED: ['Expired', 'bad'], EXPIRING: ['Expiring soon', 'warn'], VALID: ['Valid', 'good'], NO_EXPIRY: ['No expiry', 'neutral'],
 };
 export const days = (n: number | string | null | undefined) => (n == null ? '–' : String(Number(n)));
+export type FieldChange = { field: string; label: string; from: string | null; to: string | null };
+export type ChangeRequest = {
+  id: string; staffId: string; staffCode: string; staffName: string; reason: string; status: string;
+  requestedBy: string; requestedByName: string | null; requestedAt: string; decidedByName: string | null;
+  decidedAt: string | null; decisionNote: string | null; changes: FieldChange[];
+};

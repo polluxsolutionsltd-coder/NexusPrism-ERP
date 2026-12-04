@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Client, LegalEntity, Me } from './api';
+import type { ModuleInfo } from './permissions';
 
 export interface Session {
   api: Client;
@@ -9,6 +10,8 @@ export interface Session {
   /** The company the user is working in. */
   entity: LegalEntity | null;
   can: (permission: string) => boolean;
+  /** Every permission, grouped by part of the ERP, with plain-language labels. */
+  catalog: ModuleInfo[];
   refreshEntities: () => void;
 }
 
