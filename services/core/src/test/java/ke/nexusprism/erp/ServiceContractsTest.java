@@ -177,6 +177,12 @@ class ServiceContractsTest extends ApiTestSupport {
         send(token, "POST", "/api/v1/service/contracts/" + rc + "/status", Map.of("status", "CANCELLED"), 200);
         send(token, "POST", "/api/v1/service/contracts/" + rc + "/status", Map.of("status", "ACTIVE"), 422);
 
+        // A contract with no end date runs until cancelled.
+        JsonNode open = postJson(token, "/api/v1/service/contracts", Map.of("entityId", main, "customerId", customer,
+                "title", "Hosting", "kind", "SAAS", "startDate", "2026-01-01", "amount", "10000")).get("contract");
+        assertThat(open.get("endsSoon").asBoolean()).isFalse();
+        assertThat(getJson(token, "/api/v1/service/contracts?entityId=" + main).size()).isEqualTo(3);
+
         // Viewers read the installed base and contracts but cannot change them.
         String viewer = viewerToken(tenant);
         getJson(viewer, "/api/v1/service/contracts?entityId=" + main);
