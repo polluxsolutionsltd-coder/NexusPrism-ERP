@@ -83,7 +83,9 @@ public class AttachmentController {
         INVOICE("sales_invoices", true, Permissions.SALES_READ, Permissions.SALES_MANAGE, List.of()),
         PURCHASE_ORDER("purchase_orders", true, Permissions.PURCHASING_READ, Permissions.PURCHASING_MANAGE, List.of()),
         BILL("supplier_bills", true, Permissions.PURCHASING_READ, Permissions.PURCHASING_MANAGE, List.of()),
-        EMPLOYEE("staff", true, Permissions.HR_READ, Permissions.HR_MANAGE, List.of());
+        EMPLOYEE("staff", true, Permissions.HR_READ, Permissions.HR_MANAGE, List.of()),
+        ASSET("service_assets", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
+        SERVICE_CONTRACT("service_contracts", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of());
 
         final String table;
         final boolean perCompany;

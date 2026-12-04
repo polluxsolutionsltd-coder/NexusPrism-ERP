@@ -79,6 +79,11 @@ public final class Permissions {
     /** Approve payroll runs (posting them to the ledger) and record salary payments. */
     public static final String PAYROLL_APPROVE = "payroll.approve";
 
+    /** See the installed base, service contracts and the helpdesk. */
+    public static final String SERVICE_READ = "service.read";
+    /** Maintain assets and service contracts; log and work helpdesk tickets. */
+    public static final String SERVICE_MANAGE = "service.manage";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
@@ -88,11 +93,12 @@ public final class Permissions {
             PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
             HR_READ, HR_MANAGE, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
+            SERVICE_READ, SERVICE_MANAGE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
             USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ,
-            PROJECTS_READ, INVENTORY_READ);
+            PROJECTS_READ, INVENTORY_READ, SERVICE_READ);
 
     private Permissions() {
     }
