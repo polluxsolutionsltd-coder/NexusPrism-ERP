@@ -31,6 +31,22 @@ export interface LegalEntity {
   paymentDetails: string | null;
   /** When the logo was last changed; null when the company has no logo. */
   logoUpdatedAt: string | null;
+  /** The company's country: its sales tax rates and what its tax number is called. */
+  countryPack?: CountryPack;
+}
+
+export interface CountryPack {
+  code: string;
+  name: string;
+  defaultCurrency: string | null;
+  taxName: string;
+  taxIdLabel: string;
+  taxAuthority: string;
+  taxCodes: { code: string; label: string; rate: number; available: boolean }[];
+  eInvoicing: string | null;
+  eInvoicingIntegrated: boolean;
+  payroll: boolean;
+  notes: string;
 }
 
 /** One of the signed-in person's roles, as shown on their profile. */

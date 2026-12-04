@@ -3,7 +3,7 @@ import { useSession } from '../../session';
 import { useLoad } from '../../hooks';
 import { money, today } from '../../format';
 import { AmountInput } from '../../components/AmountInput';
-import { TAX_CODES } from '../../components/LineEditor';
+import { useTaxCodes } from '../../components/LineEditor';
 import { Empty, ErrorText, Loading, Panel, StatusTag } from '../../components/ui';
 import { qty } from '../inventory/types';
 import { FREQUENCIES, type BillingSummary, type Milestone, type Retainer } from './deliveryTypes';
@@ -171,6 +171,7 @@ export function Billing({ projectId }: { projectId: string }) {
 }
 
 function MilestoneForm({ projectId, milestone, onClose, onSaved }: { projectId: string; milestone?: Milestone; onClose: () => void; onSaved: () => void }) {
+  const taxCodes = useTaxCodes();
   const { api } = useSession();
   const [f, setF] = useState({
     name: milestone?.name ?? '', description: milestone?.description ?? '', dueDate: milestone?.dueDate ?? '',
@@ -197,7 +198,7 @@ function MilestoneForm({ projectId, milestone, onClose, onSaved }: { projectId: 
         <label>Amount before VAT<AmountInput value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
         <label>VAT
           <select value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: e.target.value })}>
-            {TAX_CODES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+            {taxCodes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
           </select>
         </label>
         <label className="full">What is delivered<input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
@@ -209,6 +210,7 @@ function MilestoneForm({ projectId, milestone, onClose, onSaved }: { projectId: 
 }
 
 function RetainerForm({ projectId, retainer, onClose, onSaved }: { projectId: string; retainer?: Retainer; onClose: () => void; onSaved: () => void }) {
+  const taxCodes = useTaxCodes();
   const { api } = useSession();
   const [f, setF] = useState({
     description: retainer?.description ?? '', amount: retainer ? String(retainer.amount) : '', taxCode: retainer?.taxCode ?? 'B',
@@ -240,7 +242,7 @@ function RetainerForm({ projectId, retainer, onClose, onSaved }: { projectId: st
         </label>
         <label>VAT
           <select value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: e.target.value })}>
-            {TAX_CODES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+            {taxCodes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
           </select>
         </label>
         <label>Starts<input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} required /></label>

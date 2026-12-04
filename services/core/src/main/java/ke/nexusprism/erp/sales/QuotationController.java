@@ -13,6 +13,7 @@ import java.util.UUID;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.BusinessLines;
+import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -118,7 +119,7 @@ public class QuotationController {
         String currency = currency(request.currency(), customer.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
         UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
-        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
+        var totals = DocumentMath.calculate(CountryPacks.of(entity.countryCode()), DocumentMath.withBusinessLine(request.lines(), businessLine));
         UUID id = UUID.randomUUID();
         String number = sequences.next(entity.id(), "QUO");
         jdbc.sql("""
@@ -165,7 +166,7 @@ public class QuotationController {
         String currency = currency(request.currency(), customer.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
         UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
-        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
+        var totals = DocumentMath.calculate(CountryPacks.of(entity.countryCode()), DocumentMath.withBusinessLine(request.lines(), businessLine));
         LocalDate date = request.quoteDate() != null ? request.quoteDate() : current.quoteDate();
         jdbc.sql("""
                 UPDATE quotations SET customer_id = :customer, quote_date = :date, valid_until = :valid,

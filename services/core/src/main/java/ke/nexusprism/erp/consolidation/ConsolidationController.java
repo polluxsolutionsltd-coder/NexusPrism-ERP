@@ -85,7 +85,7 @@ public class ConsolidationController {
     public Rate saveRate(@Valid @RequestBody RateRequest req) {
         String currency = req.currency().toUpperCase();
         if (currency.equals(groupCurrency())) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                     currency + " is the group currency and needs no rate");
         }
         Rate saved = jdbc.sql("""
@@ -133,7 +133,7 @@ public class ConsolidationController {
     @Transactional(readOnly = true)
     public Consolidation consolidate(@RequestParam LocalDate from, @RequestParam LocalDate to) {
         if (to.isBefore(from)) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "The period ends before it starts");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "The period ends before it starts");
         }
         String group = groupCurrency();
         // The whole group: intercompany balances are not split by counterparty in the ledger,
@@ -141,7 +141,7 @@ public class ConsolidationController {
         List<LegalEntity> members = entities.findAll().stream()
                 .filter(e -> e.isActive() || hasActivity(e.id(), to)).toList();
         if (members.isEmpty()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "There are no companies to consolidate");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "There are no companies to consolidate");
         }
 
         // Rates for every company not keeping its books in the group currency.
@@ -170,7 +170,7 @@ public class ConsolidationController {
                     rate.get().averageRate(), rate.get().periodEnd()));
         }
         if (!missing.isEmpty()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Add consolidation rates into " + group
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Add consolidation rates into " + group
                     + " for " + String.join(", ", missing) + " dated on or before " + to);
         }
 

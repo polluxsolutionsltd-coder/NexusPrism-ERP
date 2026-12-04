@@ -49,8 +49,9 @@ public record PrintableDocument(
                 paymentDetails, etims, signatures, List.of(), null);
     }
 
+    /** The issuing company; {@code taxIdLabel} and {@code taxName} come from its country, such as "KRA PIN" and "VAT". */
     public record Company(String name, String taxPin, String address, String phone, String email, String website,
-            byte[] logo) {
+            byte[] logo, String taxIdLabel, String taxName) {
     }
 
     public record Party(String name, String taxPin, String address, String email, String phone) {

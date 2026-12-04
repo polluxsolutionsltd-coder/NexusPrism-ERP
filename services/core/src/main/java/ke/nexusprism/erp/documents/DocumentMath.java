@@ -70,7 +70,7 @@ public final class DocumentMath {
                 .toList();
     }
 
-    public static Totals calculate(List<LineInput> inputs) {
+    public static Totals calculate(ke.nexusprism.erp.countries.CountryPack country, List<LineInput> inputs) {
         if (inputs == null || inputs.isEmpty()) {
             throw unprocessable("A document needs at least one line");
         }
@@ -107,7 +107,7 @@ public final class DocumentMath {
             BigDecimal price = in.unitPrice().setScale(4, RoundingMode.HALF_UP);
             BigDecimal gross = quantity.multiply(price);
             BigDecimal net = Money.of(gross.subtract(gross.multiply(discount).movePointLeft(2)));
-            BigDecimal vat = Money.of(net.multiply(tax.rate()));
+            BigDecimal vat = Money.of(net.multiply(country.rate(tax, lineNo)));
             lines.add(new Line(lineNo++, blankToNull(in.itemCode()), in.description().trim(), quantity, price,
                     discount.setScale(2, RoundingMode.HALF_UP), tax, in.businessLineId(), in.accountId(), net, vat,
                     in.serviceFrom(), in.serviceTo()));

@@ -14,6 +14,7 @@ import ke.nexusprism.erp.accounting.Money;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.BusinessLines;
+import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -374,7 +375,7 @@ public class SalesInvoiceService {
     // ------------------------------------------------------------------------------------
 
     private DocumentMath.Totals calculate(UUID entityId, List<LineInput> lines) {
-        var totals = DocumentMath.calculate(lines);
+        var totals = DocumentMath.calculate(CountryPacks.of(entities.require(entityId).countryCode()), lines);
         for (var line : totals.lines()) {
             if (line.accountId() != null) {
                 var account = accounts.requireActiveInEntity(line.accountId(), entityId);

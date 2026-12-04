@@ -13,6 +13,7 @@ import ke.nexusprism.erp.accounting.LedgerService.DraftLine;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.BusinessLines;
+import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -302,7 +303,7 @@ public class SupplierBillService {
             throw unprocessable("The due date cannot be before the bill date");
         }
         UUID businessLine = BusinessLines.requireActive(jdbc, in.businessLineId());
-        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(in.lines(), businessLine));
+        var totals = DocumentMath.calculate(CountryPacks.of(entities.require(in.entityId()).countryCode()), DocumentMath.withBusinessLine(in.lines(), businessLine));
         checkAccounts(accounts, in.entityId(), totals);
         return new Validated(date, due, currency, rate, businessLine, totals);
     }

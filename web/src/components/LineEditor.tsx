@@ -3,8 +3,10 @@ import { AmountInput } from './AmountInput';
 import { money, round2, num } from '../format';
 import type { Account, BusinessLine } from '../pages/accounting/types';
 import { AccountSelect, BusinessLineSelect } from './pickers';
+import { useSession } from '../session';
+import type { LegalEntity } from '../api';
 
-/** eTIMS tax types. */
+/** Tax categories as [code, label, rate]: Kenya's, used until the company's own are known. */
 export const TAX_CODES: [string, string, number][] = [
   ['B', 'VAT 16%', 0.16],
   ['E', 'VAT 8%', 0.08],
@@ -12,6 +14,27 @@ export const TAX_CODES: [string, string, number][] = [
   ['A', 'Exempt', 0],
   ['D', 'Non-VAT', 0],
 ];
+
+const ORDER = ['B', 'E', 'C', 'A', 'D'];
+
+/** The tax codes a company can use, with its country's labels and rates (Uganda: B is VAT 18%, no E). */
+export function taxCodesFor(entity: LegalEntity | null | undefined): [string, string, number][] {
+  const pack = entity?.countryPack;
+  if (!pack) return TAX_CODES;
+  return ORDER.map((code) => pack.taxCodes.find((t) => t.code === code)!)
+    .filter((t) => t && t.available)
+    .map((t) => [t.code, t.label, Number(t.rate)]);
+}
+
+/** What the current company's sales tax is called: VAT, TVA or GST. */
+export function useTaxName() {
+  return useSession().entity?.countryPack?.taxName ?? 'VAT';
+}
+
+/** The current company's tax codes. */
+export function useTaxCodes() {
+  return taxCodesFor(useSession().entity);
+}
 
 export interface LineDraft {
   itemCode: string;
@@ -39,18 +62,18 @@ export const blankLine = (): LineDraft => ({
 });
 
 /** Mirrors the server: net and VAT rounded per line. The server's figures are authoritative. */
-export function lineAmounts(l: LineDraft) {
+export function lineAmounts(l: LineDraft, codes: [string, string, number][] = TAX_CODES) {
   const gross = (num(l.quantity) || 0) * (num(l.unitPrice) || 0);
   const net = round2(gross - (gross * (num(l.discountPercent) || 0)) / 100);
-  const rate = TAX_CODES.find((t) => t[0] === l.taxCode)?.[2] ?? 0;
+  const rate = codes.find((t) => t[0] === l.taxCode)?.[2] ?? 0;
   return { net, tax: round2(net * rate) };
 }
 
-export function totals(lines: LineDraft[]) {
+export function totals(lines: LineDraft[], codes: [string, string, number][] = TAX_CODES) {
   let subtotal = 0;
   let tax = 0;
   for (const l of lines) {
-    const a = lineAmounts(l);
+    const a = lineAmounts(l, codes);
     subtotal += a.net;
     tax += a.tax;
   }
@@ -125,7 +148,9 @@ export function LineEditor({
   const [periodsOpen, setPeriodsOpen] = useState(false);
   const showPeriods = servicePeriods && (periodsOpen || lines.some((l) => l.serviceFrom || l.serviceTo));
   const update = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const t = totals(lines);
+  const taxCodes = useTaxCodes();
+  const taxName = useTaxName();
+  const t = totals(lines, taxCodes);
   return (
     <div className="scroll-x">
       <table className="lines">
@@ -152,7 +177,7 @@ export function LineEditor({
               <td><AmountInput className="num" value={l.discountPercent} onChange={(e) => update(i, { discountPercent: e.target.value })} /></td>
               <td>
                 <select value={l.taxCode} onChange={(e) => update(i, { taxCode: e.target.value })}>
-                  {TAX_CODES.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
+                  {taxCodes.map(([code, label]) => <option key={code} value={code}>{code} · {label}</option>)}
                 </select>
               </td>
               <td><BusinessLineSelect lines={businessLines} value={l.businessLineId} onChange={(v) => update(i, { businessLineId: v })} emptyLabel={lineBusinessLineLabel} /></td>
@@ -166,7 +191,7 @@ export function LineEditor({
                   <input type="date" value={l.serviceTo ?? ''} onChange={(e) => update(i, { serviceTo: e.target.value })} aria-label="Service to" style={{ width: '9.5rem' }} />
                 </td>
               )}
-              <td className="num">{money(lineAmounts(l).net)}</td>
+              <td className="num">{money(lineAmounts(l, taxCodes).net)}</td>
               <td>{lines.length > 1 && <button type="button" className="link" onClick={() => onChange(lines.filter((_, j) => j !== i))}>Remove</button>}</td>
             </tr>
           ))}
@@ -182,7 +207,7 @@ export function LineEditor({
         <table className="totals">
           <tbody>
             <tr><td>Subtotal</td><td className="num">{money(t.subtotal)}</td></tr>
-            <tr><td>VAT</td><td className="num">{money(t.tax)}</td></tr>
+            <tr><td>{taxName}</td><td className="num">{money(t.tax)}</td></tr>
             <tr><td><strong>Total {currency}</strong></td><td className="num"><strong>{money(t.total)}</strong></td></tr>
           </tbody>
         </table>
@@ -201,11 +226,12 @@ export function LinesTable({ lines, currency, subtotal, taxTotal, total, busines
   businessLines: BusinessLine[];
 }) {
   const lineName = (id: string | null) => businessLines.find((b) => b.id === id)?.name ?? '';
+  const taxName = useTaxName();
   return (
     <>
       <table>
         <thead>
-          <tr><th>Description</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Disc %</th><th>Tax</th><th>Business line</th><th className="num">Net</th><th className="num">VAT</th></tr>
+          <tr><th>Description</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Disc %</th><th>Tax</th><th>Business line</th><th className="num">Net</th><th className="num">{taxName}</th></tr>
         </thead>
         <tbody>
           {lines.map((l) => (
@@ -227,7 +253,7 @@ export function LinesTable({ lines, currency, subtotal, taxTotal, total, busines
         <table className="totals">
           <tbody>
             <tr><td>Subtotal</td><td className="num">{money(subtotal)}</td></tr>
-            <tr><td>VAT</td><td className="num">{money(taxTotal)}</td></tr>
+            <tr><td>{taxName}</td><td className="num">{money(taxTotal)}</td></tr>
             <tr><td><strong>Total {currency}</strong></td><td className="num"><strong>{money(total)}</strong></td></tr>
           </tbody>
         </table>

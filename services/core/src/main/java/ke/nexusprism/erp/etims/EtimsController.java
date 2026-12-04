@@ -50,6 +50,10 @@ public class EtimsController {
     public EtimsSettings.View saveSettings(@Valid @RequestBody SettingsRequest r) {
         var entity = entities.require(r.entityId());
         var current = etims.settings(r.entityId());
+        if (!"OFF".equals(r.mode()) && !"KE".equals(entity.countryCode())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "eTIMS is for companies registered in Kenya; " + entity.name() + " is not");
+        }
         if (!"OFF".equals(r.mode()) && (entity.taxPin() == null || entity.taxPin().isBlank())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Add the company's KRA PIN before switching eTIMS on");

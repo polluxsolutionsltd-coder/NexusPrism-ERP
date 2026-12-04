@@ -14,6 +14,7 @@ import ke.nexusprism.erp.accounting.AccountRepository;
 import ke.nexusprism.erp.accounting.SequenceService;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.documents.BusinessLines;
+import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.DocumentMath;
 import ke.nexusprism.erp.documents.DocumentMath.LineInput;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
@@ -127,7 +128,7 @@ public class PurchaseOrderController {
         String currency = currency(request.currency(), supplier.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
         UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
-        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
+        var totals = DocumentMath.calculate(CountryPacks.of(entity.countryCode()), DocumentMath.withBusinessLine(request.lines(), businessLine));
         SupplierBillService.checkAccounts(accounts, entity.id(), totals);
         UUID id = UUID.randomUUID();
         String number = sequences.next(entity.id(), "PO");
@@ -172,7 +173,7 @@ public class PurchaseOrderController {
         String currency = currency(request.currency(), supplier.currency());
         BigDecimal rate = DocumentMath.exchangeRate(currency, entity.baseCurrency(), request.exchangeRate());
         UUID businessLine = BusinessLines.requireActive(jdbc, request.businessLineId());
-        var totals = DocumentMath.calculate(DocumentMath.withBusinessLine(request.lines(), businessLine));
+        var totals = DocumentMath.calculate(CountryPacks.of(entity.countryCode()), DocumentMath.withBusinessLine(request.lines(), businessLine));
         SupplierBillService.checkAccounts(accounts, entity.id(), totals);
         jdbc.sql("""
                 UPDATE purchase_orders SET supplier_id = :supplier, order_date = :date, expected_date = :expected,

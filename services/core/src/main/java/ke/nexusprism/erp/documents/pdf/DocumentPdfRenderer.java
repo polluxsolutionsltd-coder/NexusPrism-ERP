@@ -138,7 +138,7 @@ public class DocumentPdfRenderer {
         appendJoined(lines, " · ", c.phone(), c.email());
         appendJoined(lines, "", c.website());
         if (has(c.taxPin())) {
-            lines.append("KRA PIN: ").append(c.taxPin()).append('\n');
+            lines.append(c.taxIdLabel()).append(": ").append(c.taxPin()).append('\n');
         }
         p.add(new Chunk(lines.toString(), SMALL));
         details.addElement(p);
@@ -167,7 +167,7 @@ public class DocumentPdfRenderer {
             }
             appendJoined(s, " · ", party.phone(), party.email());
             if (has(party.taxPin())) {
-                s.append("KRA PIN: ").append(party.taxPin()).append('\n');
+                s.append(doc.company().taxIdLabel()).append(": ").append(party.taxPin()).append('\n');
             }
             p.add(new Chunk(s.toString(), BODY));
             left.addElement(p);
@@ -213,7 +213,7 @@ public class DocumentPdfRenderer {
         if (anyDiscount) {
             heads.add("Disc.");
         }
-        heads.add("VAT");
+        heads.add(doc.company().taxName());
         heads.add("Amount (" + doc.currency() + ")");
         for (int i = 0; i < heads.size(); i++) {
             t.addCell(headCell(heads.get(i), i >= 2));

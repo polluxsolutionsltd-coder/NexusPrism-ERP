@@ -4,7 +4,7 @@ import { useLoad, useRoute } from '../../hooks';
 import { qs } from '../../api';
 import { money, today } from '../../format';
 import { AmountInput } from '../../components/AmountInput';
-import { TAX_CODES } from '../../components/LineEditor';
+import { useTaxCodes } from '../../components/LineEditor';
 import { BusinessLineSelect } from '../../components/pickers';
 import { Attachments } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
@@ -141,6 +141,7 @@ function BillingRun({ onClose, onDone }: { onClose: () => void; onDone: () => vo
 }
 
 function ContractView({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const taxCodes = useTaxCodes();
   const { api, can, entity } = useSession();
   const d = useLoad(() => api.get<ContractDetail>(`/api/v1/service/contracts/${id}`), [id]);
   const [editing, setEditing] = useState(false);
@@ -182,7 +183,7 @@ function ContractView({ id, onChanged }: { id: string; onChanged: () => void }) 
         <div><span>Runs</span>{c.startDate} to {c.endDate ?? 'ongoing'}</div>
         <div><span>Fee before VAT</span>{cur} {money(c.amount)} {label(CONTRACT_FREQUENCIES, c.frequency).toLowerCase()}</div>
         <div><span>A year</span>{cur} {money(c.annualValue)}</div>
-        <div><span>VAT</span>{TAX_CODES.find(([k]) => k === c.taxCode)?.[1] ?? c.taxCode}</div>
+        <div><span>VAT</span>{taxCodes.find(([k]) => k === c.taxCode)?.[1] ?? c.taxCode}</div>
         {c.businessLineName && <div><span>Business line</span>{c.businessLineName}</div>}
         {c.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${c.projectId}`}>{c.projectNumber}</a></div>}
         <div><span>Support hours</span>{label(COVERAGE, c.coverage)}</div>
@@ -352,6 +353,7 @@ function AssetChooser({ contract, chosen, onSave, onClose }: { contract: Contrac
 const DEFAULT_SLA: Sla = { responseCritical: 2, resolveCritical: 8, responseHigh: 4, resolveHigh: 24, responseNormal: 8, resolveNormal: 72, responseLow: 24, resolveLow: 168 };
 
 function ContractForm({ contract, onClose, onSaved }: { contract?: ContractDetail; onClose: () => void; onSaved: (c: ContractDetail) => void }) {
+  const taxCodes = useTaxCodes();
   const { api, entity } = useSession();
   const customers = useCustomers();
   const { businessLines } = useAccountingLookups();
@@ -409,7 +411,7 @@ function ContractForm({ contract, onClose, onSaved }: { contract?: ContractDetai
         </label>
         <label>VAT
           <select value={f.taxCode} onChange={(e) => set({ taxCode: e.target.value })}>
-            {TAX_CODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {taxCodes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
         <label>Support hours

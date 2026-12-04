@@ -133,6 +133,12 @@ public class LegalEntityRepository {
         public boolean hasLogo() {
             return logoUpdatedAt != null;
         }
+
+        /** The company's country pack: its sales tax rates and what its tax number is called. */
+        @com.fasterxml.jackson.annotation.JsonProperty("countryPack")
+        public ke.nexusprism.erp.countries.CountryPack countryPack() {
+            return ke.nexusprism.erp.countries.CountryPacks.of(countryCode);
+        }
     }
 
     public record Logo(String contentType, byte[] image, int width, int height, OffsetDateTime updatedAt) {
