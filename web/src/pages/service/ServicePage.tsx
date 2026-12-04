@@ -3,10 +3,14 @@ import { useSession } from '../../session';
 import { Contracts } from './Contracts';
 import { Assets } from './Assets';
 import { Tickets } from './Tickets';
+import { Maintenance } from './Maintenance';
+import { Returns } from './Returns';
 
 const TABS: [string, string][] = [
   ['tickets', 'Helpdesk'],
   ['contracts', 'Service contracts'],
+  ['maintenance', 'Maintenance and calibration'],
+  ['returns', 'Returns (RMA)'],
   ['assets', 'Installed base'],
 ];
 
@@ -19,6 +23,8 @@ export function ServicePage({ sub }: { sub?: string }) {
       <Tabs tabs={TABS} active={active} onSelect={(k) => (window.location.hash = `#/service/${k}`)} />
       {active === 'tickets' && <Tickets />}
       {active === 'contracts' && <Contracts />}
+      {active === 'maintenance' && <Maintenance />}
+      {active === 'returns' && <Returns />}
       {active === 'assets' && <Assets />}
     </>
   );

@@ -113,3 +113,58 @@ ones and all; counts of open, critical and high, unassigned and late tickets; an
 tickets resolved on time over the last 30 days.
 
 Assets and contracts with tickets cannot be deleted.
+
+## Maintenance and calibration
+
+A maintenance plan says an asset needs something done every so many months:
+
+- **preventive maintenance** (cleaning, inspections, battery and cooling checks);
+- **calibration** (weighing systems and instruments, with test weights or references);
+- **Weights and Measures verification** (the legal verification of trade scales).
+
+A plan has a title, the interval in months, the next due date and a checklist (one item per
+line). On a service contract with maintenance visits included, **Plan maintenance visits for
+these assets** gives every covered asset a preventive plan: four visits a year means every
+three months, the first three months after the contract starts.
+
+**Visits** (`MV-000001`) carry the work out. "Book visits for plans due" books one for every
+active plan due in the next 30 days that has none, on its due date and on the contract that
+covers the asset; a plan can also be booked on its own, and one-off visits can be booked for
+any asset. A visit can be moved or given to another engineer until it is done.
+
+**Doing a visit** records the date, the result (pass, adjusted to within tolerance, or fail),
+findings, hours and the checklist with results. Calibration and verification need the
+certificate or sticker number unless they failed. The plan's next due date then moves on
+from the day the work was done. A failed visit is counted on the summary, and is followed up
+with a ticket or a return.
+
+The summary shows overdue plans of each kind, plans due in the next 30 days, visits booked
+(and late), and visits failed in the last 90 days. An asset's page lists its plans, recent
+visits, tickets and returns.
+
+## Returns (RMA)
+
+A return (`RMA-000001`) tracks a faulty unit taken back from a customer: the unit and its
+serial number, the fault, the ticket it came from and whether it is under warranty. Booked
+against an asset, the unit and serial default to the asset's, the warranty flag to the
+asset's warranty, and the asset is marked under repair.
+
+It then moves through:
+
+- **Received**, then **at the supplier** (needs the supplier; records the supplier's RMA
+  number, the courier waybill and the date sent), or straight to an outcome if handled
+  in-house;
+- **repaired**, **replaced** (needs the replacement serial) or **rejected** (no fault found
+  or not covered);
+- **given back** to the customer. The asset goes back in service and, if the unit was
+  replaced, takes the replacement's serial, with a note of the old one;
+- **closed**.
+
+Every move is kept in the return's history with who made it, and the list shows how many
+days each return has been open. Assets with maintenance plans, visits or returns cannot be
+deleted.
+
+## Not in this phase yet
+
+The roadmap's offline field app (engineers recording visits and tickets on a phone without
+signal, synced later) is the remaining piece of after-sales, and builds on the screens above.

@@ -281,3 +281,139 @@ export interface TicketSummary {
   resolvedLast30Days: number;
   resolvedOnTimePercent: number | null;
 }
+
+export const MAINTENANCE_KINDS: [string, string][] = [
+  ['PREVENTIVE', 'Preventive maintenance'],
+  ['CALIBRATION', 'Calibration'],
+  ['VERIFICATION', 'Weights and Measures verification'],
+];
+
+export const VISIT_RESULTS: [string, string][] = [
+  ['PASS', 'Pass'],
+  ['ADJUSTED', 'Adjusted to within tolerance'],
+  ['FAIL', 'Fail, needs follow-up'],
+];
+
+export interface MaintenancePlan {
+  id: string;
+  legalEntityId: string;
+  assetId: string;
+  assetNumber: string;
+  assetName: string;
+  customerId: string;
+  customerName: string;
+  site: string | null;
+  contractId: string | null;
+  contractNumber: string | null;
+  kind: string;
+  title: string;
+  intervalMonths: number;
+  nextDue: string;
+  lastDone: string | null;
+  checklist: string | null;
+  isActive: boolean;
+  overdue: boolean;
+  openVisitId: string | null;
+  openVisitNumber: string | null;
+  openVisitDate: string | null;
+}
+
+export interface Visit {
+  id: string;
+  legalEntityId: string;
+  number: string;
+  planId: string | null;
+  assetId: string;
+  assetNumber: string;
+  assetName: string;
+  customerName: string;
+  site: string | null;
+  location: string | null;
+  contractId: string | null;
+  contractNumber: string | null;
+  kind: string;
+  title: string;
+  scheduledFor: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  status: string;
+  checklist: string | null;
+  doneOn: string | null;
+  result: string | null;
+  findings: string | null;
+  certificateRef: string | null;
+  hours: number | null;
+  completedByName: string | null;
+  overdue: boolean;
+}
+
+export interface MaintenanceSummary {
+  overdueByKind: { key: string; count: number }[];
+  dueNext30Days: number;
+  visitsScheduled: number;
+  visitsOverdue: number;
+  failedLast90Days: number;
+}
+
+export const RETURN_STATUSES: [string, string][] = [
+  ['RECEIVED', 'Received from customer'],
+  ['AT_SUPPLIER', 'At the supplier'],
+  ['REPAIRED', 'Repaired'],
+  ['REPLACED', 'Replaced'],
+  ['REJECTED', 'Rejected (no fault found or not covered)'],
+  ['RETURNED', 'Given back to customer'],
+  ['CLOSED', 'Closed'],
+];
+
+export const RETURN_MOVES: Record<string, string[]> = {
+  RECEIVED: ['AT_SUPPLIER', 'REPAIRED', 'REPLACED', 'REJECTED'],
+  AT_SUPPLIER: ['REPAIRED', 'REPLACED', 'REJECTED'],
+  REPAIRED: ['RETURNED'],
+  REPLACED: ['RETURNED'],
+  REJECTED: ['RETURNED', 'CLOSED'],
+  RETURNED: ['CLOSED'],
+  CLOSED: [],
+};
+
+export interface ServiceReturn {
+  id: string;
+  legalEntityId: string;
+  number: string;
+  customerId: string;
+  customerName: string;
+  assetId: string | null;
+  assetNumber: string | null;
+  assetName: string | null;
+  ticketId: string | null;
+  ticketNumber: string | null;
+  item: string;
+  serial: string | null;
+  fault: string;
+  underWarranty: boolean;
+  supplierId: string | null;
+  supplierName: string | null;
+  supplierRef: string | null;
+  waybill: string | null;
+  status: string;
+  receivedOn: string;
+  sentOn: string | null;
+  outcomeOn: string | null;
+  replacementSerial: string | null;
+  returnedOn: string | null;
+  notes: string | null;
+  daysOpen: number;
+}
+
+export interface ReturnEvent {
+  id: number;
+  fromStatus: string | null;
+  toStatus: string | null;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface ReturnDetail {
+  ret: ServiceReturn;
+  events: ReturnEvent[];
+}

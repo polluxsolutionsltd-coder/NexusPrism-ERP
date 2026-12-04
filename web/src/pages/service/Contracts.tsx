@@ -218,6 +218,15 @@ function ContractView({ id, onChanged }: { id: string; onChanged: () => void }) 
         </table>
       )}
 
+      {manage && c.pmVisitsPerYear > 0 && c.status !== 'CANCELLED' && d.data.assets.length > 0 && (
+        <p>
+          {c.pmVisitsPerYear} maintenance visits a year are included.{' '}
+          <button className="link" disabled={busy} onClick={() => act(async () => {
+            const res = await api.post<{ added: number; alreadyPlanned: number }>('/api/v1/service/maintenance/plans/from-contract', { contractId: id });
+            setNotice(res.added === 0 ? 'Every asset on this contract already has a maintenance plan.' : `${res.added} maintenance plans added, every ${Math.max(1, Math.floor(12 / c.pmVisitsPerYear))} months. See Maintenance and calibration.`);
+          })}>Plan maintenance visits for these assets</button>
+        </p>
+      )}
       <h4 className="group-title">Invoices</h4>
       {c.nextPeriodStart && c.status === 'ACTIVE' && (
         <p>

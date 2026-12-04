@@ -381,8 +381,11 @@ public class ContractController {
 
     /** Whether tickets or other service records point at it. */
     boolean inUseElsewhere(UUID id) {
-        return jdbc.sql("SELECT count(*) > 0 FROM service_tickets WHERE contract_id = :id").param("id", id)
-                .query(Boolean.class).single();
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM service_tickets WHERE contract_id = :id)
+                    OR EXISTS (SELECT 1 FROM maintenance_plans WHERE contract_id = :id)
+                    OR EXISTS (SELECT 1 FROM maintenance_visits WHERE contract_id = :id)
+                """).param("id", id).query(Boolean.class).single();
     }
 
     // ---- billing ---------------------------------------------------------------------------
