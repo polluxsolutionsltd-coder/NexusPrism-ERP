@@ -5,6 +5,7 @@ import { SessionContext, type Session } from './session';
 import { viewOnly, type ModuleInfo } from './permissions';
 import { Overview } from './pages/Overview';
 import { BillingPage } from './pages/Billing';
+import { ImportPage, IMPORT_PERMISSIONS } from './pages/Import';
 import { BillingBanner } from './billing/BillingBanner';
 import { PlatformConsole } from './pages/Platform';
 import { AccountingPage } from './pages/accounting/AccountingPage';
@@ -22,7 +23,7 @@ import { Signup, useSignupOpen } from './pages/Signup';
 const TOKEN_KEY = 'nexusprism.token';
 const ENTITY_KEY = 'nexusprism.entity';
 
-/** The portal's sections. A section shows only to users holding its permission. */
+/** The portal's sections. A section shows only to users holding its permission (one of them, if separated by |). */
 const SECTIONS: { key: string; label: string; permission?: string; render: (sub: string | undefined) => ReactNode }[] = [
   { key: 'overview', label: 'Overview', render: () => <Overview /> },
   { key: 'sales', label: 'Sales', permission: 'sales.read', render: (sub) => <SalesPage sub={sub} /> },
@@ -35,6 +36,7 @@ const SECTIONS: { key: string; label: string; permission?: string; render: (sub:
   { key: 'commissions', label: 'Commissions', permission: 'commissions.read', render: (sub) => <CommissionsPage sub={sub} /> },
   { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
   { key: 'group', label: 'Group', permission: 'accounting.read', render: () => <IntercompanyPage /> },
+  { key: 'import', label: 'Import', permission: IMPORT_PERMISSIONS, render: (sub) => <ImportPage sub={sub} /> },
   { key: 'billing', label: 'Billing', permission: 'billing.manage', render: () => <BillingPage /> },
 ];
 
@@ -202,7 +204,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
     catalog,
     refreshEntities: () => setEntitiesVersion((v) => v + 1),
   };
-  const visible = SECTIONS.filter((s) => !s.permission || can(s.permission));
+  const visible = SECTIONS.filter((s) => !s.permission || s.permission.split('|').some(can));
   const section = visible.find((s) => s.key === route[0]) ?? visible[0];
   const readOnly = (key: string) => viewOnly(catalog, key, me.permissions);
 

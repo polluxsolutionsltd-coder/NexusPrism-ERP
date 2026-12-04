@@ -346,3 +346,39 @@ Safaricom Daraja, Flutterwave or Pesapal), proration when changing plan mid-peri
 Operator API (with `X-Platform-Admin-Key`): `GET /api/v1/platform/plans`, `PUT /api/v1/platform/plans/{code}`,
 `GET /api/v1/platform/invoices?status=ISSUED`, `POST /api/v1/platform/tenants/{id}/invoices/{invoiceId}/paid`
 and `/void`, `PUT /api/v1/platform/tenants/{id}/subscription`.
+
+## Part 9: selling to other firms, data import
+
+A new firm brings its records in from spreadsheets under **Import** (`#/import`). Each kind has a template to
+download; the person fills it in, saves it as CSV, checks it, and imports it.
+
+| Import | Needs | Per company | Columns (* required) |
+|---|---|---|---|
+| Customers | `sales.manage` | no | code*, name*, tax_number, email, phone, address, currency, payment_terms_days |
+| Suppliers | `purchasing.manage` | no | as customers, plus bank_details |
+| Items | `inventory.manage` | no | code*, name*, description, kind (STOCK/SERVICE), unit, category, tax_code, sale_price, reorder_level |
+| Chart of accounts | `accounting.manage` | yes | code*, name*, type*, is_bank |
+| Opening stock | `inventory.adjust` | yes, with a date | item_code*, warehouse_code, quantity*, unit_cost* |
+| Opening balances | `accounting.post` | yes, with a date | account_code*, account_name, debit, credit |
+
+- **Checks**: every row goes through the same checks as a record typed in by hand, plus duplicates within the
+  file. A check lists every problem by spreadsheet row and saves nothing.
+- **All or nothing**: an import saves every row, or nothing if any row has a problem, so a file can be fixed
+  and imported again without leaving half of it behind. Records that already exist are reported, not changed.
+- **Files**: comma or semicolon separated, quoted values, Excel's byte-order mark, amounts such as `1,250,000.00`
+  or `(300)`. Up to 5,000 rows at a time.
+- **Opening stock** posts one stock adjustment per warehouse against retained earnings. Serial- and
+  reel-tracked items are left to a stock adjustment that names each unit.
+- **Opening balances** takes the trial balance at the opening date. It must balance. It posts one
+  `OPENING_BALANCE` journal with whatever each account needs to reach its figure at that date, so opening stock
+  imported first is not counted twice, accounts not in the file are set to zero, and importing the same
+  trial balance again posts nothing.
+
+Tax numbers on customers and suppliers now accept any country's format (4 to 30 letters, digits, `/` or `-`),
+not only a KRA PIN, so Ugandan, Tanzanian and other firms can record their customers' TINs (migration V36).
+
+Not yet: customers' and suppliers' open invoices (the receivables and payables stay as one figure each in the
+opening balances), employees, and Excel `.xlsx` files directly.
+
+API: `GET /api/v1/imports` lists the kinds; `POST /api/v1/imports/{kind}?entityId=&date=&apply=true|false` with
+the CSV as the body (`text/csv`).

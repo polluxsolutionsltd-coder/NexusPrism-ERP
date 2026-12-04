@@ -10,7 +10,7 @@ the first tenant, with one legal entity each.
 > project delivery and billing, cabling and data centre builds, HR and payroll. Phase 4
 > (after-sales, including the offline field app for technicians) is delivered. Phase 5 is under
 > way: engineering (BOMs, change orders, firmware), device health and usage billing from the
-> product platforms, IFRS 15 revenue recognition, group consolidation, sales tax packs for six more countries and payroll for Uganda, Tanzania, Rwanda and Ethiopia are in, and firms can sign up for a free trial and pay for a plan themselves. See [docs/architecture.md](docs/architecture.md),
+> product platforms, IFRS 15 revenue recognition, group consolidation, sales tax packs for six more countries and payroll for Uganda, Tanzania, Rwanda and Ethiopia are in, and firms can sign up for a free trial pay for a plan and import their data from spreadsheets themselves. See [docs/architecture.md](docs/architecture.md),
 > [docs/phase-1.md](docs/phase-1.md), [docs/phase-2.md](docs/phase-2.md),
 > [docs/phase-3.md](docs/phase-3.md), [docs/phase-4.md](docs/phase-4.md) and [docs/phase-5.md](docs/phase-5.md).
 

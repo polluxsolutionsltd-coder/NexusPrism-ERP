@@ -164,7 +164,7 @@ public class SupplierController {
     public record SupplierInput(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{2,20}") String code,
             @NotBlank String name,
-            @Pattern(regexp = "^$|[A-Za-z][0-9]{9}[A-Za-z]", message = "must look like P051234567X") String kraPin,
+            @Pattern(regexp = "^$|[A-Za-z0-9/-]{4,30}", message = "must be 4 to 30 letters, digits, / or -") String kraPin,
             @Email String email,
             String phone,
             String address,

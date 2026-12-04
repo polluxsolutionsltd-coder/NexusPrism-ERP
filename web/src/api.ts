@@ -109,6 +109,9 @@ export function client(token: string) {
     /** Sends a file as the raw request body; details go in the query string. */
     postFile: <T>(path: string, file: Blob) =>
       request<T>(path, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }, token),
+    /** Sends text such as a CSV file as the request body. */
+    postText: <T>(path: string, text: string, type = 'text/csv') =>
+      request<T>(path, { method: 'POST', body: text, headers: { 'Content-Type': type } }, token),
     /** Downloads a binary response such as a PDF or an image. */
     blob: async (path: string) => (await send(path, {}, token)).blob(),
   };
