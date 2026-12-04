@@ -100,7 +100,9 @@ public final class PermissionCatalog {
                     p(USERS_MANAGE, Level.EDIT, "Manage users", "Add users, give them roles, disable and reset passwords"),
                     p(INTEGRATIONS_MANAGE, Level.APPROVE, "Manage integrations",
                             "Make and revoke the keys product platforms use to send device health and usage"),
-                    p(ROLES_MANAGE, Level.EDIT, "Manage roles", "Create roles and change what each role may do"))));
+                    p(ROLES_MANAGE, Level.EDIT, "Manage roles", "Create roles and change what each role may do"),
+                    p(BILLING_MANAGE, Level.APPROVE, "Plan and billing",
+                            "Choose the workspace's plan and see its subscription invoices"))));
 
     public static final Set<String> CODES = MODULES.stream()
             .flatMap(m -> m.permissions().stream())

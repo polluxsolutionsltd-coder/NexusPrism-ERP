@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.billing.SubscriptionService;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import ke.nexusprism.erp.web.ApiException;
 import org.springframework.dao.DuplicateKeyException;
@@ -33,12 +34,15 @@ public class UserController {
     private final RoleRepository roles;
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
+    private final SubscriptionService subscriptions;
 
-    public UserController(UserRepository users, RoleRepository roles, PasswordEncoder passwordEncoder, AuditService audit) {
+    public UserController(UserRepository users, RoleRepository roles, PasswordEncoder passwordEncoder, AuditService audit,
+            SubscriptionService subscriptions) {
         this.users = users;
         this.roles = roles;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
+        this.subscriptions = subscriptions;
     }
 
     @GetMapping("/me")
@@ -73,6 +77,7 @@ public class UserController {
         if (users.findCredentials(email).isPresent()) {
             throw emailTaken(email);
         }
+        subscriptions.requireRoomForUser();
         UUID id;
         try {
             id = users.insert(email, request.fullName().trim(), passwordEncoder.encode(request.password()));
@@ -112,6 +117,9 @@ public class UserController {
         if (!staysAdmin && current.roles().contains(RoleRepository.ADMIN)
                 && users.countActiveWithRole(RoleRepository.ADMIN, id) == 0) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Keep at least one active administrator");
+        }
+        if ("ACTIVE".equals(status) && !"ACTIVE".equals(current.status())) {
+            subscriptions.requireRoomForUser();
         }
         users.update(id, request.fullName().trim(), status);
         users.replaceRoles(id, roleIds);

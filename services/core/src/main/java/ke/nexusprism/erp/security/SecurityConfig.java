@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
+import ke.nexusprism.erp.billing.SubscriptionGuardFilter;
+import ke.nexusprism.erp.billing.SubscriptionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,7 +35,8 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProperties properties, JdbcClient jdbc)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProperties properties, JdbcClient jdbc,
+            SubscriptionService subscriptions)
             throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
@@ -50,7 +53,8 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterBefore(new PlatformAdminKeyFilter(properties.platformAdminKey()), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new IntegrationKeyFilter(jdbc), BearerTokenAuthenticationFilter.class)
-                .addFilterBefore(new TenantContextFilter(), AnonymousAuthenticationFilter.class);
+                .addFilterBefore(new TenantContextFilter(), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new SubscriptionGuardFilter(subscriptions), TenantContextFilter.class);
         return http.build();
     }
 

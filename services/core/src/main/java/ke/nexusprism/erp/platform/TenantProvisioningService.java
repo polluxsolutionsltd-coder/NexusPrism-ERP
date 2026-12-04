@@ -3,6 +3,7 @@ package ke.nexusprism.erp.platform;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import ke.nexusprism.erp.billing.BillingProperties;
 import ke.nexusprism.erp.audit.AuditService;
 import ke.nexusprism.erp.entities.LegalEntityRepository;
 import ke.nexusprism.erp.identity.RoleRepository;
@@ -27,9 +28,12 @@ public class TenantProvisioningService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
+    private final BillingProperties billing;
 
     public TenantProvisioningService(JdbcClient jdbc, TransactionTemplate tx, LegalEntityRepository entities,
-            RoleRepository roles, UserRepository users, PasswordEncoder passwordEncoder, AuditService audit) {
+            RoleRepository roles, UserRepository users, PasswordEncoder passwordEncoder, AuditService audit,
+            BillingProperties billing) {
+        this.billing = billing;
         this.jdbc = jdbc;
         this.tx = tx;
         this.entities = entities;
@@ -64,9 +68,11 @@ public class TenantProvisioningService {
             if (trialDays != null) {
                 jdbc.sql("""
                         UPDATE tenants SET signup_source = 'SELF', contact_email = :email,
-                               trial_ends_at = now() + make_interval(days => :days)
+                               trial_ends_at = now() + make_interval(days => :days),
+                               subscription_status = 'TRIAL', plan_code = :plan
                         WHERE id = :id
                         """)
+                        .param("plan", billing.trialPlan())
                         .param("id", tenantId)
                         .param("email", request.admin().email().toLowerCase())
                         .param("days", trialDays)

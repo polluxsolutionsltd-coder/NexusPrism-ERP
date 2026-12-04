@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import ke.nexusprism.erp.audit.AuditService;
+import ke.nexusprism.erp.billing.SubscriptionService;
 import ke.nexusprism.erp.security.AuthenticatedUser;
 import ke.nexusprism.erp.web.ApiException;
 import org.springframework.http.CacheControl;
@@ -36,10 +37,12 @@ public class LegalEntityController {
 
     private final LegalEntityRepository entities;
     private final AuditService audit;
+    private final SubscriptionService subscriptions;
 
-    public LegalEntityController(LegalEntityRepository entities, AuditService audit) {
+    public LegalEntityController(LegalEntityRepository entities, AuditService audit, SubscriptionService subscriptions) {
         this.entities = entities;
         this.audit = audit;
+        this.subscriptions = subscriptions;
     }
 
     @GetMapping
@@ -54,6 +57,7 @@ public class LegalEntityController {
     @PreAuthorize("hasAuthority('entities.manage')")
     @Transactional
     public LegalEntityRepository.LegalEntity create(@Valid @RequestBody NewLegalEntity request) {
+        subscriptions.requireRoomForCompany();
         var created = entities.insert(request.code(), request.name(), request.taxPin(),
                 request.baseCurrency(), request.countryCode());
         audit.record(AuthenticatedUser.userId(), "LEGAL_ENTITY_CREATED", "legal_entity", created.id(),

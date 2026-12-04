@@ -4,6 +4,9 @@ import { useRoute } from './hooks';
 import { SessionContext, type Session } from './session';
 import { viewOnly, type ModuleInfo } from './permissions';
 import { Overview } from './pages/Overview';
+import { BillingPage } from './pages/Billing';
+import { BillingBanner } from './billing/BillingBanner';
+import { PlatformConsole } from './pages/Platform';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { SalesPage } from './pages/sales/SalesPage';
 import { PurchasingPage } from './pages/purchasing/PurchasingPage';
@@ -32,6 +35,7 @@ const SECTIONS: { key: string; label: string; permission?: string; render: (sub:
   { key: 'commissions', label: 'Commissions', permission: 'commissions.read', render: (sub) => <CommissionsPage sub={sub} /> },
   { key: 'accounting', label: 'Accounting', permission: 'accounting.read', render: (sub) => <AccountingPage sub={sub} /> },
   { key: 'group', label: 'Group', permission: 'accounting.read', render: () => <IntercompanyPage /> },
+  { key: 'billing', label: 'Billing', permission: 'billing.manage', render: () => <BillingPage /> },
 ];
 
 export function App() {
@@ -45,6 +49,14 @@ export function App() {
   }, []);
 
   const [signingUp, setSigningUp] = useState(() => window.location.hash.startsWith('#/signup'));
+  // The platform operator's console, signed in with the operator key rather than a user.
+  const [operator, setOperator] = useState(() => window.location.hash.startsWith('#/platform'));
+  useEffect(() => {
+    const onHash = () => setOperator(window.location.hash.startsWith('#/platform'));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  if (operator) return <PlatformConsole />;
   if (!token && signingUp) {
     return (
       <Signup
@@ -238,6 +250,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
             </a>
           ))}
         </nav>
+        <BillingBanner />
         <main className="content" key={`${section.key}-${entity?.id ?? ''}`}>
           {readOnly(section.key) && (
             <p className="viewonly-banner">

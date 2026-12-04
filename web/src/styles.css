@@ -345,3 +345,25 @@ label.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow
 .onboarding ol { margin: 0.5rem 0 0; padding-left: 1.2rem; }
 .onboarding li { margin: 0.35rem 0; }
 .onboarding li.done { color: var(--np-muted); text-decoration: line-through; }
+
+/* Plans and billing */
+.billing-banner { margin: 0; padding: 0.55rem 1.5rem; background: #fff6e0; color: #6b4a00; border-bottom: 1px solid #f3dc9c; font-size: 0.9rem; }
+.billing-banner.blocked { background: #fdeceb; color: #8a1c14; border-bottom-color: #f5c2bd; }
+.billing-banner a { font-weight: 600; margin-left: 0.25rem; }
+.billing-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; margin: 0.75rem 0 1rem; }
+.billing-summary .stat { display: flex; flex-direction: column; gap: 0.2rem; border: 1px solid var(--np-border); border-radius: 10px; padding: 0.75rem 1rem; background: #fcfbff; }
+.billing-summary .stat strong { font-size: 1.15rem; color: var(--np-violet-dark); }
+.billing-summary .stat .tag { align-self: flex-start; }
+.seg { display: inline-flex; border: 1px solid var(--np-border); border-radius: 8px; overflow: hidden; }
+.seg button { background: #fff; color: var(--np-violet-dark); border: 0; border-radius: 0; padding: 0.35rem 0.9rem; }
+.seg button.active { background: var(--np-violet); color: #fff; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin: 0.5rem 0; }
+.plan-card { border: 1px solid var(--np-border); border-radius: 12px; padding: 1rem 1.1rem; background: #fff; display: flex; flex-direction: column; gap: 0.35rem; }
+.plan-card.current { border-color: var(--np-violet); box-shadow: 0 0 0 2px var(--np-violet-soft); }
+.plan-card h4 { margin: 0; color: var(--np-violet); font-size: 1.05rem; }
+.plan-card .price { font-size: 1.3rem; font-weight: 700; margin: 0.25rem 0 0; }
+.plan-card ul { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; font-size: 0.9rem; }
+.plan-card button { margin-top: auto; }
+.pay-instructions { white-space: pre-line; background: #fff; border: 1px dashed var(--np-border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+.row-actions { white-space: nowrap; text-align: right; }
+.row-actions > * + * { margin-left: 0.5rem; }

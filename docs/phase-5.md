@@ -299,3 +299,50 @@ Operators, with the `X-Platform-Admin-Key` header:
   already issued keeps working until it expires (8 hours).
 
 Nothing happens yet when a trial ends; plans and billing come in the next part.
+
+## Part 8: selling to other firms, plans and billing
+
+Workspaces now have a **plan** (price per month or per year, and how many active users and companies
+it may have) and a **subscription** (complimentary, free trial, paid, or cancelled).
+
+| Plan | Users | Companies | Monthly | Yearly |
+|---|---|---|---|---|
+| Starter | 5 | 1 | KES 7,500 | KES 75,000 |
+| Business | 20 | 3 | KES 20,000 | KES 200,000 |
+| Enterprise | no limit | no limit | KES 50,000 | KES 500,000 |
+
+These are starting prices only; change them in the operator console. Workspaces set up by the operator
+(including Pollux's own) are **complimentary**: Enterprise, never billed. A self-service sign-up starts a
+trial on the `NEXUSPRISM_TRIAL_PLAN` plan (Business by default).
+
+**For a customer** (permission `billing.manage`, given to group administrators): the **Billing** tab shows the
+plan, trial or paid-until date, users and companies used against the limits, the plans to choose from
+(monthly or yearly), and the invoices. Choosing a plan issues an invoice (`NP-2026-00001`), due in
+`NEXUSPRISM_BILLING_DUE_DAYS` (7) days, for a period that starts when the trial or current paid period
+ends. Choosing again replaces an unpaid invoice. The invoice shows `NEXUSPRISM_PAYMENT_INSTRUCTIONS`, for
+example the M-Pesa paybill and bank account, and asks for the invoice number as the reference.
+
+**For the operator**: open `/#/platform` and enter the platform admin key. The console has:
+
+- **Workspaces**: plan, subscription, users, companies and last sign-in; change a subscription by hand
+  (extend a trial, give a free month, cancel), suspend or reactivate.
+- **Payments to confirm**: invoices waiting for payment. Confirming one (M-Pesa code or bank reference)
+  moves the workspace to that plan, paid up to the end of the invoice's period.
+- **All invoices** and **Plans** (add a plan, change prices and limits, stop offering one).
+
+**What the subscription controls**
+
+- Adding a user, or re-enabling one, beyond the plan's users is refused; so is adding a company beyond its
+  companies.
+- A banner warns in the last 7 days of a trial, in the last 5 days of a paid period, and while payment is
+  overdue.
+- When a trial ends, or `NEXUSPRISM_BILLING_GRACE_DAYS` (7) after a paid period ends, or when cancelled,
+  the workspace is **read-only**: everyone can still sign in, see and export everything, and pay, but any
+  change is refused (HTTP 402).
+
+Not yet: online card or M-Pesa STK push payment (needs a merchant account with a provider such as
+Safaricom Daraja, Flutterwave or Pesapal), proration when changing plan mid-period, and emailed invoices.
+
+Operator API (with `X-Platform-Admin-Key`): `GET /api/v1/platform/plans`, `PUT /api/v1/platform/plans/{code}`,
+`GET /api/v1/platform/invoices?status=ISSUED`, `POST /api/v1/platform/tenants/{id}/invoices/{invoiceId}/paid`
+and `/void`, `PUT /api/v1/platform/tenants/{id}/subscription`.
