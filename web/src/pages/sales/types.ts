@@ -24,6 +24,8 @@ export interface DocLine {
   incomeAccountId?: string | null;
   netAmount: number;
   taxAmount: number;
+  serviceFrom?: string | null;
+  serviceTo?: string | null;
 }
 
 export interface InvoiceHeader {
@@ -54,6 +56,8 @@ export interface InvoiceHeader {
   projectId?: string | null;
   projectNumber?: string | null;
   projectName?: string | null;
+  revenueArrangementId?: string | null;
+  revenueArrangementNumber?: string | null;
 }
 
 export interface Invoice {

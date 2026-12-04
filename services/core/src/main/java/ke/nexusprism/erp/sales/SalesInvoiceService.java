@@ -42,9 +42,12 @@ public class SalesInvoiceService {
     private final LedgerService ledger;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final ke.nexusprism.erp.revenue.RevenueService revenue;
 
     public SalesInvoiceService(JdbcClient jdbc, LegalEntityRepository entities, AccountRepository accounts,
-            SequenceService sequences, LedgerService ledger, AuditService audit, ApplicationEventPublisher events) {
+            SequenceService sequences, LedgerService ledger, AuditService audit, ApplicationEventPublisher events,
+            ke.nexusprism.erp.revenue.RevenueService revenue) {
+        this.revenue = revenue;
         this.jdbc = jdbc;
         this.entities = entities;
         this.accounts = accounts;
@@ -204,6 +207,17 @@ public class SalesInvoiceService {
 
         String number = sequences.next(inv.legalEntityId(), creditNote ? "CRN" : "INV");
         UUID defaultIncome = accounts.requireSystem(inv.legalEntityId(), intercompany ? "IC_REVENUE" : "SALES").id();
+        // IFRS 15: income for a service period, or for a revenue arrangement, waits in deferred
+        // revenue until it is recognised.
+        UUID arrangement = arrangementOf(id);
+        UUID deferred = null;
+        if (arrangement != null || lines(id).stream().anyMatch(l -> l.serviceFrom() != null)) {
+            if (intercompany) {
+                throw unprocessable("Service periods and revenue arrangements are not used on invoices to group companies");
+            }
+            deferred = revenue.deferredAccount(inv.legalEntityId());
+        }
+        List<BigDecimal> bases = new ArrayList<>();
 
         // Income per line and VAT in base currency; the last income line absorbs rounding so
         // the entry balances against the receivable.
@@ -215,7 +229,11 @@ public class SalesInvoiceService {
             LineView l = lines.get(i);
             BigDecimal base = i == lines.size() - 1 ? remaining : DocumentMath.toBase(l.netAmount(), inv.exchangeRate());
             remaining = remaining.subtract(base);
+            bases.add(base);
             UUID account = l.incomeAccountId() != null ? l.incomeAccountId() : defaultIncome;
+            if (arrangement != null || l.serviceFrom() != null) {
+                account = deferred;
+            }
             incomeLines.add(creditNote
                     ? DraftLine.debit(account, l.businessLineId(), l.description(), base)
                     : DraftLine.credit(account, l.businessLineId(), l.description(), base));
@@ -234,6 +252,18 @@ public class SalesInvoiceService {
 
         var entry = ledger.post(new LedgerService.JournalDraft(inv.legalEntityId(), inv.invoiceDate(), memo,
                 creditNote ? "CREDIT_NOTE" : "SALES_INVOICE", id, null, all));
+        if (arrangement == null) {
+            for (int i = 0; i < lines.size(); i++) {
+                LineView l = lines.get(i);
+                if (l.serviceFrom() != null) {
+                    BigDecimal amount = creditNote ? bases.get(i).negate() : bases.get(i);
+                    revenue.schedule(inv.legalEntityId(), inv.customerId(), id, l.lineNo(), null,
+                            number + " · " + l.description(),
+                            l.incomeAccountId() != null ? l.incomeAccountId() : defaultIncome, l.businessLineId(),
+                            amount, l.serviceFrom(), l.serviceTo());
+                }
+            }
+        }
         jdbc.sql("""
                 UPDATE sales_invoices SET number = :number, status = 'POSTED', journal_entry_id = :entry,
                        receivable_account_id = :receivable, posted_at = now(),
@@ -261,13 +291,16 @@ public class SalesInvoiceService {
         }
         List<LineInput> creditLines = lines != null && !lines.isEmpty() ? lines
                 : lines(invoiceId).stream().map(l -> new LineInput(l.itemCode(), l.description(), l.quantity(),
-                        l.unitPrice(), l.discountPercent(), l.taxCode(), l.businessLineId(), l.incomeAccountId()))
+                        l.unitPrice(), l.discountPercent(), l.taxCode(), l.businessLineId(), l.incomeAccountId(),
+                        l.serviceFrom(), l.serviceTo()))
                         .toList();
         LocalDate creditDate = date != null ? date : LocalDate.now();
         UUID id = createDraft(new InvoiceInput(original.legalEntityId(), original.customerId(), creditDate, creditDate,
                 original.currency(), original.exchangeRate(), "Credit for " + original.number(), reason,
                 original.businessLineId(), creditLines),
                 "CREDIT_NOTE", invoiceId, null);
+        jdbc.sql("UPDATE sales_invoices SET revenue_arrangement_id = :a WHERE id = :id")
+                .param("a", arrangementOf(invoiceId)).param("id", id).update();
         post(id);
         return id;
     }
@@ -282,12 +315,14 @@ public class SalesInvoiceService {
             BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total, BigDecimal amountPaid,
             BigDecimal amountCredited, BigDecimal balanceDue, UUID receivableAccountId, UUID journalEntryId,
             OffsetDateTime postedAt, OffsetDateTime createdAt, UUID businessLineId, String businessLineName,
-            UUID projectId, String projectNumber, String projectName) {
+            UUID projectId, String projectNumber, String projectName, UUID revenueArrangementId,
+            String revenueArrangementNumber) {
     }
 
     public record LineView(int lineNo, String itemCode, String description, BigDecimal quantity,
             BigDecimal unitPrice, BigDecimal discountPercent, String taxCode, UUID businessLineId,
-            UUID incomeAccountId, BigDecimal netAmount, BigDecimal taxAmount) {
+            UUID incomeAccountId, BigDecimal netAmount, BigDecimal taxAmount, LocalDate serviceFrom,
+            LocalDate serviceTo) {
     }
 
     public record Invoice(Header header, List<LineView> lines) {
@@ -301,8 +336,10 @@ public class SalesInvoiceService {
                         THEN i.total - i.amount_paid - i.amount_credited ELSE 0 END AS balance_due,
                    i.receivable_account_id, i.journal_entry_id, i.posted_at, i.created_at,
                    i.business_line_id, bl.name AS business_line_name,
-                   i.project_id, pj.number AS project_number, pj.name AS project_name
+                   i.project_id, pj.number AS project_number, pj.name AS project_name,
+                   i.revenue_arrangement_id, ra.number AS revenue_arrangement_number
             FROM sales_invoices i JOIN customers c ON c.id = i.customer_id
+            LEFT JOIN revenue_arrangements ra ON ra.id = i.revenue_arrangement_id
             LEFT JOIN business_lines bl ON bl.id = i.business_line_id
             LEFT JOIN projects pj ON pj.id = i.project_id
             """;
@@ -322,7 +359,7 @@ public class SalesInvoiceService {
     public List<LineView> lines(UUID invoiceId) {
         return jdbc.sql("""
                 SELECT line_no, item_code, description, quantity, unit_price, discount_percent, tax_code,
-                       business_line_id, income_account_id, net_amount, tax_amount
+                       business_line_id, income_account_id, net_amount, tax_amount, service_from, service_to
                 FROM sales_invoice_lines WHERE invoice_id = :id ORDER BY line_no
                 """)
                 .param("id", invoiceId)
@@ -349,15 +386,23 @@ public class SalesInvoiceService {
         return totals;
     }
 
+    /** The revenue arrangement an invoice bills, if any. */
+    public UUID arrangementOf(UUID invoiceId) {
+        return jdbc.sql("SELECT revenue_arrangement_id FROM sales_invoices WHERE id = :id").param("id", invoiceId)
+                .query(UUID.class).optional().orElse(null);
+    }
+
     private void insertLines(UUID invoiceId, UUID entityId, List<DocumentMath.Line> lines) {
         for (var l : lines) {
             jdbc.sql("""
                     INSERT INTO sales_invoice_lines (tenant_id, legal_entity_id, invoice_id, line_no, item_code,
                         description, quantity, unit_price, discount_percent, tax_code, business_line_id,
-                        income_account_id, net_amount, tax_amount)
+                        income_account_id, net_amount, tax_amount, service_from, service_to)
                     VALUES (:tenant, :entity, :invoice, :lineNo, :item, :description, :quantity, :price, :discount,
-                        :tax, :businessLine, :account, :net, :vat)
+                        :tax, :businessLine, :account, :net, :vat, :serviceFrom, :serviceTo)
                     """)
+                    .param("serviceFrom", l.serviceFrom())
+                    .param("serviceTo", l.serviceTo())
                     .param("tenant", TenantContext.require())
                     .param("entity", entityId)
                     .param("invoice", invoiceId)

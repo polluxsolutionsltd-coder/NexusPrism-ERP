@@ -471,7 +471,7 @@ public class ContractController {
         for (var p : periods) {
             lines.add(new DocumentMath.LineInput(null, c.title() + " (" + c.number() + "), " + p.start() + " to "
                     + p.end() + (c.assetCount() > 0 ? ", " + c.assetCount() + " assets covered" : ""),
-                    BigDecimal.ONE, p.amount(), BigDecimal.ZERO, c.taxCode(), null, null));
+                    BigDecimal.ONE, p.amount(), BigDecimal.ZERO, c.taxCode(), null, null, p.start(), p.end()));
             total = total.add(p.amount());
         }
         LocalDate first = periods.getFirst().start();

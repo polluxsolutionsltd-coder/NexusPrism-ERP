@@ -110,3 +110,45 @@ billed is not added later.
 API: `/api/v1/integrations/keys`, `/api/v1/ingest/events`, `/api/v1/service/devices`
 (with `/unknown`, `/events` and `/link`) and `/api/v1/service/usage` (with `/run`).
 Database: `V30__device_events.sql`.
+
+## Part 3: IFRS 15 revenue recognition
+
+Revenue is recognised when the customer gets what was promised, not when it is invoiced. New
+tab **Accounting → Revenue (IFRS 15)**, and a new system account **2410 Deferred revenue
+(contract liabilities)** in every company's chart.
+
+**Service periods on invoice lines.** A sales invoice line can carry the period a service is
+delivered over (**Add service periods** under the lines), for example a year of support or a
+platform subscription. When the invoice is posted, that line's income goes to deferred
+revenue, and a schedule spreads it over the period by days, one slice per calendar month.
+Lines without a period are income at once, as before. Service contract billing now puts each
+billed period on its line, so fees invoiced in advance are recognised over the period they
+cover. Crediting an invoice copies the periods onto the credit note, which reverses the
+schedule (anything already recognised is taken back in the next run).
+
+**Revenue arrangements.** For several promises sold for one price (a weighbridge, its
+installation and a year of support), create an arrangement with each *performance
+obligation* and its standalone selling price, recognised either *when delivered* or *over a
+period*. **Activate** shares the price out in proportion to the standalone prices (IFRS 15
+relative standalone selling price), and starts the schedules for obligations delivered over
+time. **Mark delivered** puts an obligation's share on the day it was delivered. Invoices
+for the arrangement (choose it on the invoice; base currency only) go wholly to deferred
+revenue, whatever their lines say, since recognition follows delivery. Each arrangement shows
+what was invoiced against what was recognised: more invoiced than delivered is a **contract
+liability**, more delivered than invoiced a **contract asset**. Only a draft can be edited;
+an arrangement with nothing invoiced or recognised can be cancelled.
+
+**Recognition run.** **Run recognition** (permission `accounting.post`) posts every slice due
+up to the date: one journal per month, dated the month end (or the run date in the current
+month), debiting deferred revenue and crediting the income account and business line of each
+line or obligation. A month whose books are locked is posted on the first open day. Running
+it again posts nothing twice. The tab shows the ledger balance of deferred revenue, what is
+due now, contract assets and liabilities, and what is still to come month by month.
+
+Not covered yet: changes to an active arrangement (contract modifications), variable
+consideration, and foreign-currency arrangements.
+
+API: `/api/v1/revenue/arrangements` (with `/activate`, `/cancel` and
+`/obligations/{id}/satisfy`), `/api/v1/revenue/schedules`, `/api/v1/revenue/position` and
+`/api/v1/revenue/recognise`; sales invoice lines take `serviceFrom` and `serviceTo`, and
+invoices `revenueArrangementId`. Database: `V31__revenue_recognition.sql`.

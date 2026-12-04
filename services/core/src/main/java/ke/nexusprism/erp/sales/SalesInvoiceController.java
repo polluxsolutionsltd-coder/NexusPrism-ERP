@@ -90,6 +90,7 @@ public class SalesInvoiceController {
     public SalesInvoiceService.Invoice create(@Valid @RequestBody InvoiceRequest request) {
         UUID id = invoices.createDraft(request.toInput());
         ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.INVOICE, id, request.projectId());
+        ke.nexusprism.erp.revenue.ArrangementLinks.assign(jdbc, id, request.revenueArrangementId());
         audit.record(AuthenticatedUser.userId(), "INVOICE_DRAFTED", "sales_invoice", id, Map.of());
         return invoices.get(id);
     }
@@ -100,6 +101,7 @@ public class SalesInvoiceController {
     public SalesInvoiceService.Invoice update(@PathVariable UUID id, @Valid @RequestBody InvoiceRequest request) {
         invoices.updateDraft(id, request.toInput());
         ProjectLinks.assign(jdbc, ProjectLinks.DocumentType.INVOICE, id, request.projectId());
+        ke.nexusprism.erp.revenue.ArrangementLinks.assign(jdbc, id, request.revenueArrangementId());
         return invoices.get(id);
     }
 
@@ -211,7 +213,7 @@ public class SalesInvoiceController {
 
     public record InvoiceRequest(@NotNull UUID entityId, @NotNull UUID customerId, LocalDate invoiceDate,
             LocalDate dueDate, String currency, BigDecimal exchangeRate, String reference, String notes,
-            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId) {
+            UUID businessLineId, @NotEmpty List<LineInput> lines, UUID projectId, UUID revenueArrangementId) {
 
         SalesInvoiceService.InvoiceInput toInput() {
             return new SalesInvoiceService.InvoiceInput(entityId, customerId, invoiceDate, dueDate, currency,

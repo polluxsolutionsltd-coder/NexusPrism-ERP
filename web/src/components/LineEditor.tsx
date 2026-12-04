@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AmountInput } from './AmountInput';
 import { money, round2, num } from '../format';
 import type { Account, BusinessLine } from '../pages/accounting/types';
@@ -21,6 +22,9 @@ export interface LineDraft {
   taxCode: string;
   businessLineId: string;
   accountId: string;
+  /** The period a service is delivered over (sales only); its income is recognised over it. */
+  serviceFrom?: string;
+  serviceTo?: string;
 }
 
 export const blankLine = (): LineDraft => ({
@@ -66,12 +70,14 @@ export function toRequestLines(lines: LineDraft[]) {
       taxCode: l.taxCode,
       businessLineId: l.businessLineId || null,
       accountId: l.accountId || null,
+      serviceFrom: l.serviceFrom || null,
+      serviceTo: l.serviceTo || null,
     }));
 }
 
 /** Converts lines returned by the API back into editable drafts. */
 export function fromServerLines(
-  lines: { itemCode: string | null; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; incomeAccountId?: string | null; expenseAccountId?: string | null }[],
+  lines: { itemCode: string | null; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; incomeAccountId?: string | null; expenseAccountId?: string | null; serviceFrom?: string | null; serviceTo?: string | null }[],
   /** The document's own business line: lines that only inherited it are shown as "same as document". */
   documentBusinessLineId?: string | null,
 ): LineDraft[] {
@@ -84,6 +90,8 @@ export function fromServerLines(
     taxCode: l.taxCode,
     businessLineId: l.businessLineId && l.businessLineId !== documentBusinessLineId ? l.businessLineId : '',
     accountId: l.incomeAccountId ?? l.expenseAccountId ?? '',
+    serviceFrom: l.serviceFrom ?? '',
+    serviceTo: l.serviceTo ?? '',
   }));
 }
 
@@ -100,7 +108,10 @@ export function LineEditor({
   accountFilter,
   currency,
   lineBusinessLineLabel = 'No business line',
+  servicePeriods = false,
 }: {
+  /** Adds a service period to each line: income over a period is recognised month by month. */
+  servicePeriods?: boolean;
   lines: LineDraft[];
   onChange: (lines: LineDraft[]) => void;
   businessLines: BusinessLine[];
@@ -111,6 +122,8 @@ export function LineEditor({
   accountFilter?: (a: Account) => boolean;
   currency: string;
 }) {
+  const [periodsOpen, setPeriodsOpen] = useState(false);
+  const showPeriods = servicePeriods && (periodsOpen || lines.some((l) => l.serviceFrom || l.serviceTo));
   const update = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const t = totals(lines);
   return (
@@ -125,6 +138,7 @@ export function LineEditor({
             <th style={{ width: '8rem' }}>Tax</th>
             <th>Business line</th>
             {accounts && <th>{accountLabel}</th>}
+            {showPeriods && <th title="For a service delivered over time, such as support: its income is recognised month by month over the period">Service period</th>}
             <th className="num" style={{ width: '8rem' }}>Net</th>
             <th />
           </tr>
@@ -145,6 +159,13 @@ export function LineEditor({
               {accounts && (
                 <td><AccountSelect accounts={accounts} filter={accountFilter} value={l.accountId} onChange={(v) => update(i, { accountId: v })} /></td>
               )}
+              {showPeriods && (
+                <td className="nowrap">
+                  <input type="date" value={l.serviceFrom ?? ''} onChange={(e) => update(i, { serviceFrom: e.target.value })} aria-label="Service from" style={{ width: '9.5rem' }} />
+                  {' '}to{' '}
+                  <input type="date" value={l.serviceTo ?? ''} onChange={(e) => update(i, { serviceTo: e.target.value })} aria-label="Service to" style={{ width: '9.5rem' }} />
+                </td>
+              )}
               <td className="num">{money(lineAmounts(l).net)}</td>
               <td>{lines.length > 1 && <button type="button" className="link" onClick={() => onChange(lines.filter((_, j) => j !== i))}>Remove</button>}</td>
             </tr>
@@ -152,7 +173,12 @@ export function LineEditor({
         </tbody>
       </table>
       <div className="line-footer">
-        <button type="button" className="link" onClick={() => onChange([...lines, blankLine()])}>Add line</button>
+        <span>
+          <button type="button" className="link" onClick={() => onChange([...lines, blankLine()])}>Add line</button>
+          {servicePeriods && !showPeriods && (
+            <> · <button type="button" className="link" title="For support, subscriptions and other services delivered over time: the income is recognised month by month" onClick={() => setPeriodsOpen(true)}>Add service periods</button></>
+          )}
+        </span>
         <table className="totals">
           <tbody>
             <tr><td>Subtotal</td><td className="num">{money(t.subtotal)}</td></tr>
@@ -167,7 +193,7 @@ export function LineEditor({
 
 /** Read-only lines of a saved document. */
 export function LinesTable({ lines, currency, subtotal, taxTotal, total, businessLines }: {
-  lines: { lineNo: number; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; netAmount: number; taxAmount: number }[];
+  lines: { lineNo: number; description: string; quantity: number; unitPrice: number; discountPercent: number; taxCode: string; businessLineId: string | null; netAmount: number; taxAmount: number; serviceFrom?: string | null; serviceTo?: string | null }[];
   currency: string;
   subtotal: number;
   taxTotal: number;
@@ -184,7 +210,7 @@ export function LinesTable({ lines, currency, subtotal, taxTotal, total, busines
         <tbody>
           {lines.map((l) => (
             <tr key={l.lineNo}>
-              <td>{l.description}</td>
+              <td>{l.description}{l.serviceFrom && <div className="inline-note">Service {l.serviceFrom} to {l.serviceTo}, recognised over the period</div>}</td>
               <td className="num">{Number(l.quantity)}</td>
               <td className="num">{money(l.unitPrice)}</td>
               <td className="num">{Number(l.discountPercent) ? Number(l.discountPercent) : ''}</td>
