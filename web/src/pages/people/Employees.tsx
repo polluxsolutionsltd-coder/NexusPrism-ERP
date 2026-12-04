@@ -5,6 +5,7 @@ import type { UserSummary } from '../../api';
 import { Attachments } from '../../components/Attachments';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import { label } from '../projects/types';
+import { UserForm } from '../Users';
 import { BalancesTable } from './MyLeave';
 import { CERT_STATE, EMPLOYMENT_TYPES, days, type Adjustment, type Certification, type Employee, type EmployeeDetail, type LeaveType } from './types';
 
@@ -123,6 +124,7 @@ const blankEmployee = {
 function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee; all: Employee[]; onClose: () => void; onSaved: (e: Employee) => void }) {
   const { api, entity, can } = useSession();
   const users = useLoad(() => (can('users.read') ? api.get<UserSummary[]>('/api/v1/users') : undefined), []);
+  const [newSignIn, setNewSignIn] = useState(false);
   const [f, setF] = useState(() => {
     if (!employee) return blankEmployee;
     const v = { ...blankEmployee };
@@ -146,8 +148,18 @@ function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee
     }
   }
   const managers = all.filter((m) => m.isActive && m.id !== employee?.id);
+  // Sign-ins already linked to another employee of this company cannot be picked again.
+  const linked = new Set(all.filter((x) => x.userId && x.id !== employee?.id).map((x) => x.userId!));
   return (
     <Panel title={employee ? `Edit ${employee.name}` : 'New employee'} onClose={onClose}>
+      {newSignIn && (
+        <UserForm
+          roles={[]}
+          initial={{ fullName: f.name, email: f.email }}
+          onClose={() => setNewSignIn(false)}
+          onSaved={(u) => { setNewSignIn(false); users.reload(); setF((cur) => ({ ...cur, userId: u.id })); }}
+        />
+      )}
       <form onSubmit={submit} className="grid-form">
         <label>Staff number<input value={f.code} onChange={set('code')} disabled={!!employee} placeholder="e.g. PSL014" required /></label>
         <label className="wide">Full name<input value={f.name} onChange={set('name')} required /></label>
@@ -164,10 +176,12 @@ function EmployeeForm({ employee, all, onClose, onSaved }: { employee?: Employee
           </select>
         </label>
         {users.data && (
-          <label>Sign-in
+          <label className="wide">Sign-in (lets them see their own leave and pay)
             <select value={f.userId} onChange={set('userId')}>
-              <option value="">Not linked</option>{users.data.map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.email})</option>)}
+              <option value="">Not linked</option>
+              {users.data.filter((u) => u.id === f.userId || (u.status === 'ACTIVE' && !linked.has(u.id))).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.email})</option>)}
             </select>
+            {can('users.manage') && !f.userId && <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setNewSignIn(true)}>Create a new sign-in for this employee</button>}
           </label>
         )}
         <label>ID or passport number<input value={f.nationalId} onChange={set('nationalId')} /></label>

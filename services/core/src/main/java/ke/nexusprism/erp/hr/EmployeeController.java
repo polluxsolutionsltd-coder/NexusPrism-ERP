@@ -235,6 +235,23 @@ public class EmployeeController {
         if (r.dateOfBirth() != null && r.dateOfBirth().isAfter(LocalDate.now().minusYears(15))) {
             throw Hr.unprocessable("Check the date of birth: employees must be at least 15");
         }
+        if (r.userId() != null) {
+            // A sign-in belongs to one person, so it links to at most one employee per company.
+            jdbc.sql("""
+                    SELECT name FROM staff WHERE legal_entity_id = :entity AND user_id = :user
+                    AND (CAST(:self AS uuid) IS NULL OR id <> CAST(:self AS uuid))
+                    """)
+                    .param("entity", r.entityId())
+                    .param("user", r.userId())
+                    .param("self", self)
+                    .query(String.class)
+                    .optional()
+                    .ifPresent(other -> {
+                        throw new ApiException(HttpStatus.CONFLICT, "That sign-in is already linked to " + other
+                                + ". Each employee needs their own sign-in: create a new user for this employee,"
+                                + " or leave Sign-in as Not linked");
+                    });
+        }
         if (r.managerId() != null) {
             if (r.managerId().equals(self)) {
                 throw Hr.unprocessable("Someone cannot report to themselves");
