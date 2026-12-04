@@ -53,7 +53,8 @@ export function Employees({ id }: { id?: string }) {
 }
 
 function EmployeeView({ id, all, onChanged }: { id: string; all: Employee[]; onChanged: () => void }) {
-  const { api, can } = useSession();
+  const { api, can, entity } = useSession();
+  const taxIdLabel = entity?.countryPack?.taxIdLabel ?? 'KRA PIN';
   const [year, setYear] = useState(new Date().getFullYear());
   const isNew = id === 'new';
   const d = useLoad(() => (isNew ? undefined : api.get<EmployeeDetail>(`/api/v1/hr/employees/${id}?year=${year}`)), [id, year]);
@@ -95,7 +96,7 @@ function EmployeeView({ id, all, onChanged }: { id: string; all: Employee[]; onC
           <div><span>Reports to</span>{e.managerName ?? '–'}</div>
           <div><span>Sign-in</span>{e.userName ?? 'Not linked'}</div>
           <div><span>ID number</span>{e.nationalId ?? '–'}</div>
-          <div><span>KRA PIN</span>{e.kraPin ?? '–'}</div>
+          <div><span>{taxIdLabel}</span>{e.kraPin ?? '–'}</div>
           <div><span>NSSF number</span>{e.nssfNumber ?? '–'}</div>
           <div><span>SHA/SHIF number</span>{e.shifNumber ?? '–'}</div>
           <div><span>Date of birth</span>{e.dateOfBirth ?? '–'}</div>
@@ -211,7 +212,7 @@ function EmployeeForm({ employee, all, request, onClose, onSaved }: {
           </label>
         )}
         <label>ID or passport number<input value={f.nationalId} onChange={set('nationalId')} /></label>
-        <label>KRA PIN<input value={f.kraPin} onChange={set('kraPin')} placeholder="A123456789Z" /></label>
+        <label>{entity?.countryPack?.taxIdLabel ?? 'KRA PIN'}<input value={f.kraPin} onChange={set('kraPin')} placeholder={entity?.countryCode === 'KE' ? 'A123456789Z' : undefined} /></label>
         <label>NSSF number<input value={f.nssfNumber} onChange={set('nssfNumber')} /></label>
         <label>SHA/SHIF number<input value={f.shifNumber} onChange={set('shifNumber')} /></label>
         <label>Date of birth<input type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} /></label>

@@ -60,9 +60,14 @@ public class PayrollRunController {
     private final AccountRepository accounts;
     private final LegalEntityRepository entities;
     private final AuditService audit;
+    private final CountryPayrollRatesController countryRates;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public PayrollRunController(JdbcClient jdbc, PayController pay, LedgerService ledger, AccountRepository accounts,
-            LegalEntityRepository entities, AuditService audit) {
+            LegalEntityRepository entities, AuditService audit, CountryPayrollRatesController countryRates,
+            tools.jackson.databind.ObjectMapper json) {
+        this.countryRates = countryRates;
+        this.json = json;
         this.jdbc = jdbc;
         this.pay = pay;
         this.ledger = ledger;
@@ -89,7 +94,7 @@ public class PayrollRunController {
             LocalDate paidOn, String createdByName, String approvedByName, OffsetDateTime approvedAt, int people,
             BigDecimal grossPay, BigDecimal paye, BigDecimal nssf, BigDecimal shif, BigDecimal housingLevy,
             BigDecimal otherDeductions, BigDecimal netPay, BigDecimal employerNssf, BigDecimal employerHousing,
-            BigDecimal nita) {
+            BigDecimal nita, BigDecimal statutoryEmployee, BigDecimal statutoryEmployer) {
     }
 
     private static final String RUN_SQL = """
@@ -101,7 +106,9 @@ public class PayrollRunController {
                    coalesce(sum(p.housing_levy), 0) AS housing_levy,
                    coalesce(sum(p.other_deductions), 0) AS other_deductions, coalesce(sum(p.net_pay), 0) AS net_pay,
                    coalesce(sum(p.employer_nssf), 0) AS employer_nssf,
-                   coalesce(sum(p.employer_housing), 0) AS employer_housing, coalesce(sum(p.nita), 0) AS nita
+                   coalesce(sum(p.employer_housing), 0) AS employer_housing, coalesce(sum(p.nita), 0) AS nita,
+                   coalesce(sum(p.statutory_employee), 0) AS statutory_employee,
+                   coalesce(sum(p.statutory_employer), 0) AS statutory_employer
             FROM payroll_runs r
             LEFT JOIN payslips p ON p.run_id = r.id
             LEFT JOIN journal_entries je ON je.id = r.journal_entry_id
@@ -116,7 +123,9 @@ public class PayrollRunController {
             BigDecimal hours, BigDecimal unpaidDays, BigDecimal grossPay, BigDecimal taxableGross, BigDecimal nssfTier1,
             BigDecimal nssfTier2, BigDecimal shif, BigDecimal housingLevy, BigDecimal taxablePay, BigDecimal taxCharged,
             BigDecimal personalRelief, BigDecimal paye, BigDecimal otherDeductions, BigDecimal netPay,
-            BigDecimal employerNssf, BigDecimal employerHousing, BigDecimal nita, String paymentMethod, String payTo) {
+            BigDecimal employerNssf, BigDecimal employerHousing, BigDecimal nita, String paymentMethod, String payTo,
+            String countryCode, @com.fasterxml.jackson.annotation.JsonRawValue String statutory,
+            BigDecimal statutoryEmployee, BigDecimal statutoryEmployer) {
     }
 
     private static final String SLIP_SQL = """
@@ -124,7 +133,8 @@ public class PayrollRunController {
                    s.nssf_number, s.shif_number, s.national_id, s.job_title, p.pay_basis, p.hours, p.unpaid_days,
                    p.gross_pay, p.taxable_gross, p.nssf_tier1, p.nssf_tier2, p.shif, p.housing_levy, p.taxable_pay,
                    p.tax_charged, p.personal_relief, p.paye, p.other_deductions, p.net_pay, p.employer_nssf,
-                   p.employer_housing, p.nita, p.payment_method, p.pay_to
+                   p.employer_housing, p.nita, p.payment_method, p.pay_to, p.country_code, p.statutory::text AS statutory,
+                   p.statutory_employee, p.statutory_employer
             FROM payslips p JOIN staff s ON s.id = p.staff_id
             """;
 
@@ -279,7 +289,7 @@ public class PayrollRunController {
         var pack = ke.nexusprism.erp.countries.CountryPacks.of(entity.countryCode());
         if (!pack.payroll()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Payroll for companies in " + pack.name()
-                    + " is not available yet; the statutory deductions built in are Kenya's");
+                    + " is not available yet");
         }
         LocalDate period = r.period().withDayOfMonth(1);
         if (r.payDate().isBefore(period)) {
@@ -345,7 +355,10 @@ public class PayrollRunController {
 
     private void build(UUID runId, UUID entityId, LocalDate period) {
         LocalDate end = period.plusMonths(1).minusDays(1);
-        PayCalculator.Rates rates = pay.ratesOn(end).toRates();
+        String country = entities.require(entityId).countryCode();
+        boolean kenya = country.equals("KE");
+        PayCalculator.Rates rates = kenya ? pay.ratesOn(end).toRates() : null;
+        GeneralPayCalculator.Rates general = kenya ? null : countryRates.ratesOn(country, end).toRates();
         List<OneOff> keep = jdbc.sql("""
                 SELECT p.staff_id, l.kind, l.name, l.amount, l.taxable FROM payslip_lines l
                 JOIN payslips p ON p.id = l.payslip_id WHERE p.run_id = :run AND l.source = 'ONE_OFF' ORDER BY l.id
@@ -445,9 +458,11 @@ public class PayrollRunController {
                 default -> "Cash";
             };
             jdbc.sql("""
-                    INSERT INTO payslips (id, tenant_id, run_id, staff_id, pay_basis, hours, unpaid_days, payment_method, pay_to)
-                    VALUES (:id, :tenant, :run, :staff, :basis, :hours, :unpaid, :method, :payTo)
+                    INSERT INTO payslips (id, tenant_id, run_id, staff_id, pay_basis, hours, unpaid_days, payment_method,
+                        pay_to, country_code)
+                    VALUES (:id, :tenant, :run, :staff, :basis, :hours, :unpaid, :method, :payTo, :country)
                     """)
+                    .param("country", country)
                     .param("id", slipId)
                     .param("tenant", TenantContext.require())
                     .param("run", runId)
@@ -473,8 +488,37 @@ public class PayrollRunController {
                         .update();
                 calc.add(new PayCalculator.Line((String) row[0], (BigDecimal) row[2], (Boolean) row[3]));
             }
-            store(slipId, PayCalculator.compute(calc, rates));
+            if (kenya) {
+                store(slipId, PayCalculator.compute(calc, rates));
+            } else {
+                store(slipId, GeneralPayCalculator.compute(calc, general, payees.size()));
+            }
         }
+    }
+
+    /** Saves a payslip worked out by the general engine (countries other than Kenya). */
+    private void store(UUID slipId, GeneralPayCalculator.Result c) {
+        jdbc.sql("""
+                UPDATE payslips SET gross_pay = :gross, taxable_gross = :taxableGross, nssf_tier1 = 0, nssf_tier2 = 0,
+                       shif = 0, housing_levy = 0, taxable_pay = :taxablePay, tax_charged = :tax,
+                       personal_relief = :relief, paye = :paye, other_deductions = :other, net_pay = :net,
+                       employer_nssf = 0, employer_housing = 0, nita = 0, statutory = CAST(:statutory AS jsonb),
+                       statutory_employee = :ee, statutory_employer = :er
+                WHERE id = :id
+                """)
+                .param("id", slipId)
+                .param("gross", c.grossPay())
+                .param("taxableGross", c.taxableGross())
+                .param("taxablePay", c.taxablePay())
+                .param("tax", c.taxCharged())
+                .param("relief", c.personalRelief())
+                .param("paye", c.paye())
+                .param("other", c.otherDeductions())
+                .param("net", c.netPay())
+                .param("statutory", json.writeValueAsString(c.contributions()))
+                .param("ee", c.statutoryEmployee())
+                .param("er", c.statutoryEmployer())
+                .update();
     }
 
     private void store(UUID slipId, PayCalculator.Result c) {
@@ -507,7 +551,16 @@ public class PayrollRunController {
     private void recompute(UUID slipId, LocalDate period) {
         LocalDate end = period.plusMonths(1).minusDays(1);
         var calc = lines(slipId).stream().map(l -> new PayCalculator.Line(l.kind(), l.amount(), l.taxable())).toList();
-        store(slipId, PayCalculator.compute(calc, pay.ratesOn(end).toRates()));
+        String country = jdbc.sql("SELECT country_code FROM payslips WHERE id = :id").param("id", slipId)
+                .query(String.class).single();
+        if (country.equals("KE")) {
+            store(slipId, PayCalculator.compute(calc, pay.ratesOn(end).toRates()));
+        } else {
+            int people = jdbc.sql("""
+                    SELECT count(*) FROM payslips WHERE run_id = (SELECT run_id FROM payslips WHERE id = :id)
+                    """).param("id", slipId).query(Integer.class).single();
+            store(slipId, GeneralPayCalculator.compute(calc, countryRates.ratesOn(country, end).toRates(), people));
+        }
     }
 
     static int workingDays(LocalDate from, LocalDate to, Set<LocalDate> holidays) {
@@ -610,6 +663,10 @@ public class PayrollRunController {
         add(lines, e, "SALARIES", "Gross pay " + month, r.grossPay(), true);
         add(lines, e, "EMPLOYER_CONTRIBUTIONS", "Employer NSSF, housing levy and NITA " + month,
                 r.employerNssf().add(r.employerHousing()).add(r.nita()), true);
+        add(lines, e, "EMPLOYER_CONTRIBUTIONS", "Employer contributions and levies " + month, r.statutoryEmployer(),
+                true);
+        add(lines, e, "STATUTORY_PAYABLE", "Social security and levies, employee and employer " + month,
+                r.statutoryEmployee().add(r.statutoryEmployer()), false);
         add(lines, e, "PAYE_PAYABLE", "PAYE " + month, r.paye(), false);
         add(lines, e, "NSSF_PAYABLE", "NSSF employee and employer " + month, r.nssf().add(r.employerNssf()), false);
         add(lines, e, "SHIF_PAYABLE", "SHIF " + month, r.shif(), false);
@@ -687,7 +744,10 @@ public class PayrollRunController {
         Run r = run(id);
         List<Slip> slips = slips(id);
         List<List<String>> rows = new ArrayList<>();
-        switch (kind) {
+        String country = entities.require(r.legalEntityId()).countryCode();
+        if (!country.equals("KE")) {
+            generalFile(kind, slips, rows);
+        } else switch (kind) {
             case "paye" -> {
                 rows.add(List.of("PIN of employee", "Name of employee", "Residential status", "Type of employee",
                         "Basic salary", "Other taxable pay", "Non-taxable pay", "Gross pay", "NSSF (employee)", "SHIF",
@@ -741,6 +801,41 @@ public class PayrollRunController {
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Return files outside Kenya: income tax per person, each contribution per person, and the
+     * payment list. The columns are general; the tax authority's own template may differ.
+     */
+    private void generalFile(String kind, List<Slip> slips, List<List<String>> rows) {
+        switch (kind) {
+            case "paye" -> {
+                rows.add(List.of("Tax number", "ID number", "Name", "Gross pay", "Taxable earnings", "Taxable pay",
+                        "Tax charged", "Relief", "Income tax"));
+                for (Slip s : slips) {
+                    rows.add(List.of(nz(s.kraPin()), nz(s.nationalId()), s.staffName(), m(s.grossPay()),
+                            m(s.taxableGross()), m(s.taxablePay()), m(s.taxCharged()), m(s.personalRelief()),
+                            m(s.paye())));
+                }
+            }
+            case "contributions" -> {
+                rows.add(List.of("Contribution", "Social security number", "ID number", "Name", "Pay it is on",
+                        "Employee", "Employer", "Total"));
+                for (Slip s : slips) {
+                    for (var a : json.readValue(s.statutory(), GeneralPayCalculator.Amount[].class)) {
+                        rows.add(List.of(a.label(), nz(s.nssfNumber()), nz(s.nationalId()), s.staffName(), m(a.base()),
+                                m(a.employee()), m(a.employer()), m(a.employee().add(a.employer()))));
+                    }
+                }
+            }
+            case "payments" -> {
+                rows.add(List.of("Staff number", "Name", "Method", "Pay to", "Net pay"));
+                for (Slip s : slips) {
+                    rows.add(List.of(s.staffCode(), s.staffName(), s.paymentMethod(), nz(s.payTo()), m(s.netPay())));
+                }
+            }
+            default -> throw new ApiException(HttpStatus.NOT_FOUND, "Unknown file " + kind);
+        }
     }
 
     private static String csv(String v) {

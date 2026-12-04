@@ -229,3 +229,41 @@ outside Kenya, and connections to EFRIS, VFD/EFD and EBM.
 
 API: `GET /api/v1/country-packs`; each company returned by `/api/v1/legal-entities` carries
 its `countryPack`.
+
+## Part 6: country packs, payroll
+
+Payroll now runs for companies in **Uganda, Tanzania, Rwanda and Ethiopia** as well as
+Kenya. Kenya keeps its own calculation (PAYE with relief, NSSF tiers, SHIF, housing levy,
+NITA and the P10 files). The other countries use a general engine: income tax by monthly
+bands, an optional personal relief, and a list of contributions and levies, each with an
+employee rate and an employer rate, worked out on gross pay, taxable pay, or net pay after
+tax. A contribution can come off pay before tax, have a pay limit, or apply only to
+employers with a minimum number of staff.
+
+| Country | Income tax a month | Contributions and levies set up |
+|---|---|---|
+| Uganda | 0% to 335,000; 20% to 410,000; 25% to 485,000; 30%; 40% above 10m (30% plus the 10% surcharge) | NSSF 5% employee, 10% employer |
+| Tanzania | 0% to 270,000; 8% to 520,000; 20% to 760,000; 25% to 1m; 30% | NSSF 10% and 10%, off pay before tax; SDL 3.5% employer (10 or more staff); WCF 0.5% employer |
+| Rwanda | 0% to 60,000; 10% to 100,000; 20% to 200,000; 30% | RSSB pension 6% and 6%; maternity 0.3% and 0.3%; occupational hazards 2% employer; CBHI 0.5% of net pay |
+| Ethiopia | 0% to 2,000; 15% to 4,000; 20% to 7,000; 25% to 10,000; 30% to 14,000; 35% | Pension 7% employee, 11% employer, on taxable pay |
+
+These were set up from rates published in late 2026 (PwC tax summaries, URA, and other
+published guides) and are seeded for every tenant. They are **editable** under People →
+Statutory rates when a company in that country is selected: add new rates from the date a
+change takes effect, such as Rwanda's pension rising by 2 points each January until 2030.
+Have a local adviser check them before the first live run.
+
+Payslips, the run screen and the printed payslip show each country's own contributions. On
+approval, employee and employer contributions go to a new **Social security and payroll
+levies payable** account (2270), and the employer's part to employer statutory
+contributions. The return files are income tax per person, contributions per person, and
+the payment list; each authority's own upload template may differ. Tax numbers on
+employees are checked against the KRA PIN format for Kenyan companies only.
+
+Not covered yet: Djibouti and Somaliland payroll; Uganda's local service tax; Ethiopia's
+pension on basic salary only (mark allowances not taxable, or adjust the base); Tanzania
+public-sector PSSSF; non-resident rates; and direct filing with the authorities.
+
+API: `GET`/`POST /api/v1/payroll/country-rates?country=UG`. Payslips carry `countryCode`,
+`statutory` (each contribution's base, employee and employer amounts),
+`statutoryEmployee` and `statutoryEmployer`. Database: `V33__payroll_country_packs.sql`.

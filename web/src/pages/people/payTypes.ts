@@ -4,6 +4,8 @@ export type Run = {
   createdByName: string | null; approvedByName: string | null; approvedAt: string | null; people: number;
   grossPay: number; paye: number; nssf: number; shif: number; housingLevy: number; otherDeductions: number; netPay: number;
   employerNssf: number; employerHousing: number; nita: number;
+  /** Outside Kenya: social security and levies, the employee's and the employer's parts. */
+  statutoryEmployee: number; statutoryEmployer: number;
 };
 export type Slip = {
   id: string; runId: string; staffId: string; staffCode: string; staffName: string; department: string | null; kraPin: string | null;
@@ -11,7 +13,10 @@ export type Slip = {
   hours: number | null; unpaidDays: number; grossPay: number; taxableGross: number; nssfTier1: number; nssfTier2: number; shif: number;
   housingLevy: number; taxablePay: number; taxCharged: number; personalRelief: number; paye: number; otherDeductions: number;
   netPay: number; employerNssf: number; employerHousing: number; nita: number; paymentMethod: string; payTo: string | null;
+  countryCode: string; statutory: Contribution[]; statutoryEmployee: number; statutoryEmployer: number;
 };
+/** A contribution or levy on a payslip outside Kenya. */
+export type Contribution = { code: string; label: string; base: number; employee: number; employer: number };
 export type SlipLine = { id: number; kind: 'EARNING' | 'DEDUCTION'; name: string; amount: number; taxable: boolean; source: string };
 export type Warning = { staffId: string; staffName: string; message: string };
 export type RunDetail = { run: Run; payslips: Slip[]; warnings: Warning[] };
@@ -36,5 +41,14 @@ export type MySlip = { id: string; runNumber: string; period: string; payDate: s
 
 export const monthName = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
-/** What the run costs the company: gross pay plus the employer's NSSF, housing levy and NITA. */
-export const employerCost = (r: Run) => Number(r.grossPay) + Number(r.employerNssf) + Number(r.employerHousing) + Number(r.nita);
+/** What the run costs the company: gross pay plus everything the employer pays on top. */
+export const employerCost = (r: Run) => Number(r.grossPay) + Number(r.employerNssf) + Number(r.employerHousing) + Number(r.nita)
+  + Number(r.statutoryEmployer ?? 0);
+
+export type ContributionRule = {
+  code: string; label: string; employeeRate: number; employerRate: number; base: 'GROSS' | 'TAXABLE' | 'NET';
+  deductible: boolean; cap: number | null; minEmployees: number | null;
+};
+export type CountryRates = {
+  countryCode: string; effectiveFrom: string; payeBands: Band[]; personalRelief: number; contributions: ContributionRule[]; notes: string | null;
+};
