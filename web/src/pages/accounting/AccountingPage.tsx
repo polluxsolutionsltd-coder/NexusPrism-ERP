@@ -4,12 +4,14 @@ import { Journals } from './Journals';
 import { Reports } from './Reports';
 import { AccountingSettings } from './AccountingSettings';
 import { Revenue } from './Revenue';
+import { Consolidation } from './Consolidation';
 import { useSession } from '../../session';
 
 const TABS: [string, string][] = [
   ['journals', 'Journals'],
   ['reports', 'Reports'],
   ['revenue', 'Revenue (IFRS 15)'],
+  ['consolidation', 'Group consolidation'],
   ['chart', 'Chart of accounts'],
   ['settings', 'Settings'],
 ];
@@ -24,6 +26,7 @@ export function AccountingPage({ sub }: { sub?: string }) {
       {active === 'journals' && <Journals />}
       {active === 'reports' && <Reports />}
       {active === 'revenue' && <Revenue />}
+      {active === 'consolidation' && <Consolidation />}
       {active === 'chart' && <ChartOfAccounts />}
       {active === 'settings' && <AccountingSettings />}
     </>
