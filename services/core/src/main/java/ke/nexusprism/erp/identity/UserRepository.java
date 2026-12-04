@@ -39,6 +39,39 @@ public class UserRepository {
         }
     }
 
+    public void update(UUID id, String fullName, String status) {
+        jdbc.sql("UPDATE users SET full_name = :name, status = :status WHERE id = :id")
+                .param("id", id)
+                .param("name", fullName)
+                .param("status", status)
+                .update();
+    }
+
+    public void replaceRoles(UUID userId, List<UUID> roleIds) {
+        jdbc.sql("DELETE FROM user_roles WHERE user_id = :user").param("user", userId).update();
+        assignRoles(userId, roleIds);
+    }
+
+    public void setPassword(UUID id, String passwordHash) {
+        jdbc.sql("UPDATE users SET password_hash = :hash WHERE id = :id")
+                .param("id", id)
+                .param("hash", passwordHash)
+                .update();
+    }
+
+    /** Active users holding the given role, other than the one named. */
+    public int countActiveWithRole(String roleCode, UUID except) {
+        return jdbc.sql("""
+                SELECT count(DISTINCT u.id) FROM users u
+                JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+                WHERE r.code = :code AND u.status = 'ACTIVE' AND u.id <> :except
+                """)
+                .param("code", roleCode)
+                .param("except", except)
+                .query(Integer.class)
+                .single();
+    }
+
     public Optional<Credentials> findCredentials(String email) {
         return jdbc.sql("SELECT id, email, password_hash, status FROM users WHERE email = :email")
                 .param("email", email.toLowerCase())
