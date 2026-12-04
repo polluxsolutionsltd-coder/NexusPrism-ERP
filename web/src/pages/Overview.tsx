@@ -8,6 +8,7 @@ import { CompanyProfile } from './CompanyProfile';
 import { Users } from './Users';
 import { RolesAndPermissions } from './Roles';
 import { MyProfile } from './Profile';
+import { BrandingSettings } from './BrandingSettings';
 
 export function Overview() {
   const { entities, can } = useSession();
@@ -45,6 +46,7 @@ export function Overview() {
         </table>
       </section>}
 
+      {can('entities.manage') && <BrandingSettings />}
       {can('users.read') && <Users />}
       {can('roles.read') && <RolesAndPermissions />}
     </>

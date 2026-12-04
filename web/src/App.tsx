@@ -8,6 +8,7 @@ import { BillingPage } from './pages/Billing';
 import { ImportPage, IMPORT_PERMISSIONS } from './pages/Import';
 import { BillingBanner } from './billing/BillingBanner';
 import { PlatformConsole } from './pages/Platform';
+import { applyTheme, displayName, logoUrl, PoweredBy, rememberWorkspace, usePublicBranding, type Branding } from './branding';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { SalesPage } from './pages/sales/SalesPage';
 import { PurchasingPage } from './pages/purchasing/PurchasingPage';
@@ -100,18 +101,25 @@ function tokenPermissions(token: string): string[] | null {
 
 function SignIn({ notice, onSignedIn, onSignUp }: { notice: string | null; onSignedIn: (token: string) => void; onSignUp: () => void }) {
   const signupOpen = useSignupOpen();
+  const [brand, forget] = usePublicBranding();
   const [tenant, setTenant] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const workspace = brand?.slug ?? tenant.trim();
+
+  useEffect(() => {
+    document.title = brand ? `Sign in · ${displayName(brand, brand.name)}` : 'NexusPrism ERP';
+  }, [brand]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const res = await api.login(tenant.trim(), email.trim(), password);
+      const res = await api.login(workspace, email.trim(), password);
+      rememberWorkspace(workspace.toLowerCase());
       onSignedIn(res.accessToken);
     } catch (err) {
       setError((err as Error).message);
@@ -122,13 +130,23 @@ function SignIn({ notice, onSignedIn, onSignUp }: { notice: string | null; onSig
 
   return (
     <main className="card narrow">
-      <img className="login-logo" src="/logo-full.png" alt="NexusPrism ERP — Manage your enterprise" />
+      {brand?.hasLogo ? (
+        <img className="login-logo brand-logo" src={logoUrl(brand)} alt={displayName(brand, brand.name)} />
+      ) : brand ? (
+        <h1 className="login-name">{displayName(brand, brand.name)}</h1>
+      ) : (
+        <img className="login-logo" src="/logo-full.png" alt="NexusPrism ERP — Manage your enterprise" />
+      )}
       <form onSubmit={submit} className="stack">
         {notice && <p className="inline-note">{notice}</p>}
-        <label>
-          Organisation
-          <input value={tenant} onChange={(e) => setTenant(e.target.value)} placeholder="e.g. pollux-group" required />
-        </label>
+        {brand ? (
+          <p className="signin-to">Sign in to <strong>{brand.name}</strong> <button type="button" className="link" onClick={forget}>Not your organisation?</button></p>
+        ) : (
+          <label>
+            Organisation
+            <input value={tenant} onChange={(e) => setTenant(e.target.value)} placeholder="Your organisation's workspace address" required />
+          </label>
+        )}
         <label>
           Email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -142,8 +160,8 @@ function SignIn({ notice, onSignedIn, onSignUp }: { notice: string | null; onSig
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      {signupOpen && <p className="signup-link">New to NexusPrism? <button className="link" onClick={onSignUp}>Start a free trial</button></p>}
-      <p className="tagline">Pollux Solutions · Millenium Instrumentation</p>
+      {signupOpen && !brand && <p className="signup-link">New to NexusPrism? <button className="link" onClick={onSignUp}>Start a free trial</button></p>}
+      <PoweredBy branding={brand} />
     </main>
   );
 }
@@ -151,6 +169,19 @@ function SignIn({ notice, onSignedIn, onSignUp }: { notice: string | null; onSig
 function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: string) => void }) {
   const http = useMemo(() => client(token), [token]);
   const [me, setMe] = useState<Me | null>(null);
+  const [brand, setBrand] = useState<Branding | null>(null);
+
+  // The workspace's own name, colour and logo; reloaded when an administrator changes them.
+  useEffect(() => {
+    const load = () => http.get<Branding>('/api/v1/branding').then((b) => {
+      setBrand(b);
+      applyTheme(b.primaryColor);
+      document.title = displayName(b);
+    }, () => undefined);
+    load();
+    window.addEventListener('branding-changed', load);
+    return () => window.removeEventListener('branding-changed', load);
+  }, [http]);
   const [catalog, setCatalog] = useState<ModuleInfo[]>([]);
   const [entities, setEntities] = useState<LegalEntity[]>([]);
   const [entityId, setEntityId] = useState<string | null>(() => localStorage.getItem(ENTITY_KEY));
@@ -213,10 +244,10 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
       <div className="app">
         <header className="topbar">
           <div className="brand">
-            <img src="/logo-mark.png" alt="" />
+            {brand?.hasLogo ? <img className="brand-logo" src={logoUrl(brand)} alt="" /> : <img src="/logo-mark.png" alt="" />}
             <div>
-              <h1>NEXUSPRISM ERP</h1>
-              <p>Signed in as {me.user.fullName}</p>
+              {!brand?.hasLogo && <h1>{brand?.appName ?? 'NEXUSPRISM ERP'}</h1>}
+              <p>Signed in as {me.user.fullName}{brand?.hasLogo && brand.appName ? ` · ${brand.appName}` : ''}</p>
             </div>
           </div>
           <div className="topbar-actions">
@@ -262,6 +293,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
           {section.render(route[1])}
         </main>
       </div>
+      <footer className="app-foot"><PoweredBy branding={brand} /></footer>
       <RouteFix route={route} navigate={navigate} />
     </SessionContext.Provider>
   );

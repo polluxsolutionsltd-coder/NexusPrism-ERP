@@ -382,3 +382,30 @@ opening balances), employees, and Excel `.xlsx` files directly.
 
 API: `GET /api/v1/imports` lists the kinds; `POST /api/v1/imports/{kind}?entityId=&date=&apply=true|false` with
 the CSV as the body (`text/csv`).
+
+## Part 10: selling to other firms, white-label branding
+
+Each workspace can put its own look on the ERP: **Overview → Branding** (administrators, `entities.manage`).
+
+- **App name** (up to 40 characters), shown in the header, the browser tab and the sign-in page.
+- **Main colour**, used for buttons, links, tabs and the field app's header. Colours too light for white text
+  are refused (relative luminance above 0.45).
+- **Logo** (PNG, JPEG or WebP), shown in the header, on the sign-in page and in the field app.
+- **Hide "Powered by NexusPrism ERP"**, only on plans with white-label (Enterprise by default; the operator can
+  tick it on any plan). If a workspace moves to a plan without it, the line comes back and the setting is kept.
+
+**Sign-in page.** `/?workspace=<slug>` (and `/field.html?workspace=<slug>`) opens the workspace's branded sign-in
+page; the organisation field is then filled in and hidden. The device remembers the workspace for next time, and
+"Not your organisation?" forgets it. Without a link or a remembered workspace the page is NexusPrism's own.
+
+**Own web address.** In the operator console (`#/platform`, Workspaces → Domain) the operator sets a domain such as
+`erp.acme.co.ke`. Sign-in pages opened on that domain show the workspace's look. The domain must also be added to
+the web service on Render, and the customer must point a CNAME record at the Render address.
+
+**Field app.** The technician's app takes the colour, logo and name at sign-in and keeps them on the phone, so the
+look holds without signal. Changes made in the office reach the phone the next time it opens with signal.
+
+API: `GET /api/v1/branding`; `PUT /api/v1/branding` `{appName, primaryColor, hidePoweredBy}`;
+`PUT|DELETE /api/v1/branding/logo`; public `GET /api/v1/branding/public?slug=|host=` and
+`GET /api/v1/branding/public/logo?slug=`; operator `PUT /api/v1/platform/tenants/{id}/domain` `{domain}`.
+Suspended workspaces have no public look (404).

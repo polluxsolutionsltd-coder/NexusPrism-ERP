@@ -9,6 +9,7 @@ export interface Plan {
   maxCompanies: number | null;
   active: boolean;
   sortOrder: number;
+  whiteLabel: boolean;
 }
 
 export interface Subscription {

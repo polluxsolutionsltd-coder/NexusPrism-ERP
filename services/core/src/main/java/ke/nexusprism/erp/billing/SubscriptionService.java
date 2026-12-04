@@ -26,7 +26,8 @@ public class SubscriptionService {
     }
 
     public record Plan(String code, String name, String description, String currency, BigDecimal monthlyPrice,
-            BigDecimal annualPrice, Integer maxUsers, Integer maxCompanies, boolean active, int sortOrder) {
+            BigDecimal annualPrice, Integer maxUsers, Integer maxCompanies, boolean active, int sortOrder,
+            boolean whiteLabel) {
 
         public BigDecimal price(String cycle) {
             return "ANNUAL".equals(cycle) ? annualPrice : monthlyPrice;

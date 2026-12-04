@@ -24,6 +24,7 @@ interface Workspace {
   billingCycle: 'MONTHLY' | 'ANNUAL';
   subscriptionStatus: string;
   paidUntil: string | null;
+  customDomain: string | null;
 }
 
 interface TenantInvoice {
@@ -156,17 +157,19 @@ function subscriptionLine(w: Workspace) {
 
 function Workspaces({ list, plans, run }: { list: Workspace[]; plans: Plan[]; run: Run }) {
   const [editing, setEditing] = useState<Workspace | null>(null);
+  const [domainFor, setDomainFor] = useState<Workspace | null>(null);
   const { error, busy, act } = useAction();
   return (
     <section>
       {editing && <SubscriptionForm w={editing} plans={plans} run={run} onClose={() => setEditing(null)} />}
+      {domainFor && <DomainForm w={domainFor} run={run} onClose={() => setDomainFor(null)} />}
       <ErrorText error={error} />
       <table>
         <thead><tr><th>Workspace</th><th>Country</th><th>Plan</th><th>Subscription</th><th className="num">Users</th><th className="num">Companies</th><th>Last sign-in</th><th>Status</th><th /></tr></thead>
         <tbody>
           {list.map((w) => (
             <tr key={w.id} className={w.status === 'ACTIVE' ? '' : 'inactive'}>
-              <td><strong>{w.name}</strong><br /><span className="muted small">{w.slug}{w.contactEmail ? ` · ${w.contactEmail}` : ''}{w.signupSource === 'SELF' ? ' · signed up' : ''}</span></td>
+              <td><strong>{w.name}</strong><br /><span className="muted small">{w.slug}{w.contactEmail ? ` · ${w.contactEmail}` : ''}{w.signupSource === 'SELF' ? ' · signed up' : ''}</span>{w.customDomain && <><br /><span className="muted small">🌐 {w.customDomain}</span></>}</td>
               <td>{w.countryCode}</td>
               <td>{plans.find((p) => p.code === w.planCode)?.name ?? w.planCode} · {w.billingCycle === 'ANNUAL' ? 'yearly' : 'monthly'}</td>
               <td>{subscriptionLine(w)}</td>
@@ -176,6 +179,7 @@ function Workspaces({ list, plans, run }: { list: Workspace[]; plans: Plan[]; ru
               <td><StatusTag status={w.status} /></td>
               <td className="row-actions">
                 <button className="link" onClick={() => setEditing(w)}>Subscription</button>
+                <button className="link" onClick={() => setDomainFor(w)}>Domain</button>
                 <button className="link" disabled={busy} onClick={() => act(() => run(`/api/v1/platform/tenants/${w.id}/${w.status === 'ACTIVE' ? 'suspend' : 'activate'}`))}>
                   {w.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
                 </button>
@@ -185,6 +189,30 @@ function Workspaces({ list, plans, run }: { list: Workspace[]; plans: Plan[]; ru
         </tbody>
       </table>
     </section>
+  );
+}
+
+/** A workspace's own web address. The domain must also be added on the host and in DNS. */
+function DomainForm({ w, run, onClose }: { w: Workspace; run: Run; onClose: () => void }) {
+  const [domain, setDomain] = useState(w.customDomain ?? '');
+  const { error, busy, act } = useAction();
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const ok = await act(() => run(`/api/v1/platform/tenants/${w.id}/domain`, 'PUT', { domain: domain.trim().toLowerCase() || null }));
+    if (ok) onClose();
+  }
+  return (
+    <Panel title={`Web address: ${w.name}`} onClose={onClose}>
+      <p className="muted small">
+        Opening the ERP on this address shows the workspace's own sign-in page. Add the domain to the web service on Render,
+        and ask the customer to point a CNAME record at it, before you give them the address. Leave blank to remove it.
+      </p>
+      <form className="grid-form" onSubmit={submit}>
+        <label className="wide">Domain<input value={domain} placeholder="erp.example.com" onChange={(e) => setDomain(e.target.value)} /></label>
+        <ErrorText error={error} />
+        <div className="wide"><button type="submit" disabled={busy}>Save</button></div>
+      </form>
+    </Panel>
   );
 }
 
@@ -288,7 +316,7 @@ function Plans({ list, run }: { list: Plan[]; run: Run }) {
       </div>
       {editing && <PlanForm plan={editing === 'new' ? undefined : editing} run={run} onClose={() => setEditing(null)} />}
       <table className="clickable">
-        <thead><tr><th>Plan</th><th className="num">Monthly</th><th className="num">Yearly</th><th>Users</th><th>Companies</th><th>Offered</th></tr></thead>
+        <thead><tr><th>Plan</th><th className="num">Monthly</th><th className="num">Yearly</th><th>Users</th><th>Companies</th><th>White-label</th><th>Offered</th></tr></thead>
         <tbody>
           {list.map((p) => (
             <tr key={p.code} onClick={() => setEditing(p)} className={p.active ? '' : 'inactive'}>
@@ -297,6 +325,7 @@ function Plans({ list, run }: { list: Plan[]; run: Run }) {
               <td className="num">{p.currency} {money(p.annualPrice)}</td>
               <td>{limit(p.maxUsers, 'user', 'users')}</td>
               <td>{limit(p.maxCompanies, 'company', 'companies')}</td>
+              <td>{p.whiteLabel ? 'Yes' : 'No'}</td>
               <td>{p.active ? 'Yes' : 'No'}</td>
             </tr>
           ))}
@@ -311,7 +340,7 @@ function PlanForm({ plan, run, onClose }: { plan?: Plan; run: Run; onClose: () =
     code: plan?.code ?? '', name: plan?.name ?? '', description: plan?.description ?? '', currency: plan?.currency ?? 'KES',
     monthlyPrice: plan ? String(plan.monthlyPrice) : '', annualPrice: plan ? String(plan.annualPrice) : '',
     maxUsers: plan?.maxUsers?.toString() ?? '', maxCompanies: plan?.maxCompanies?.toString() ?? '',
-    active: plan?.active ?? true, sortOrder: plan?.sortOrder ?? 10,
+    active: plan?.active ?? true, sortOrder: plan?.sortOrder ?? 10, whiteLabel: plan?.whiteLabel ?? false,
   });
   const { error, busy, act } = useAction();
   const n = (v: string) => (v.trim() === '' ? null : Number(v.replace(/,/g, '')));
@@ -319,7 +348,7 @@ function PlanForm({ plan, run, onClose }: { plan?: Plan; run: Run; onClose: () =
     e.preventDefault();
     const ok = await act(() => run(`/api/v1/platform/plans/${f.code.trim().toUpperCase()}`, 'PUT', {
       name: f.name, description: f.description, currency: f.currency, monthlyPrice: n(f.monthlyPrice), annualPrice: n(f.annualPrice),
-      maxUsers: n(f.maxUsers), maxCompanies: n(f.maxCompanies), active: f.active, sortOrder: f.sortOrder,
+      maxUsers: n(f.maxUsers), maxCompanies: n(f.maxCompanies), active: f.active, sortOrder: f.sortOrder, whiteLabel: f.whiteLabel,
     }));
     if (ok) onClose();
   }
@@ -336,6 +365,7 @@ function PlanForm({ plan, run, onClose }: { plan?: Plan; run: Run; onClose: () =
         <label>Most companies (blank: no limit)<input type="number" min={1} value={f.maxCompanies} onChange={(e) => setF({ ...f, maxCompanies: e.target.value })} /></label>
         <label>Order on the page<input type="number" value={f.sortOrder} onChange={(e) => setF({ ...f, sortOrder: Number(e.target.value) })} /></label>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Offered to workspaces</label>
+        <label className="check"><input type="checkbox" checked={f.whiteLabel} onChange={(e) => setF({ ...f, whiteLabel: e.target.checked })} /> Full white-label (hide “Powered by”, own domain)</label>
         <ErrorText error={error} />
         <div className="wide"><button type="submit" disabled={busy}>Save plan</button></div>
       </form>

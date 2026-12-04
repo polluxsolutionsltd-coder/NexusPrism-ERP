@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,7 +38,8 @@ public class PlatformController {
 
     public record TenantSummary(UUID id, String slug, String name, String countryCode, String baseCurrency,
             String status, String signupSource, String contactEmail, OffsetDateTime trialEndsAt,
-            OffsetDateTime createdAt, long users, long companies, OffsetDateTime lastSignIn) {
+            OffsetDateTime createdAt, long users, long companies, OffsetDateTime lastSignIn, String planCode,
+            String billingCycle, String subscriptionStatus, java.time.LocalDate paidUntil, String customDomain) {
     }
 
     /** Every workspace, newest first, with where it came from and how much it is used. */
@@ -55,6 +57,29 @@ public class PlatformController {
     @PostMapping("/tenants/{id}/activate")
     public TenantSummary activate(@PathVariable UUID id) {
         return setStatus(id, "ACTIVE");
+    }
+
+    public record Domain(String domain) {
+    }
+
+    /** Sets the workspace's own domain, once its DNS points at this server; empty removes it. */
+    @PutMapping("/tenants/{id}/domain")
+    public TenantSummary setDomain(@PathVariable UUID id, @RequestBody Domain request) {
+        String domain = request.domain() == null ? "" : request.domain().trim().toLowerCase();
+        if (!domain.isEmpty() && !domain.matches("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "That is not a domain name, e.g. erp.example.co.ke");
+        }
+        Boolean done;
+        try {
+            done = jdbc.sql("SELECT platform_set_tenant_domain(:id, :domain)")
+                    .param("id", id).param("domain", domain).query(Boolean.class).optional().orElse(null);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new ApiException(HttpStatus.CONFLICT, "Another workspace already uses " + domain);
+        }
+        if (!Boolean.TRUE.equals(done)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Workspace not found");
+        }
+        return tenants().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow();
     }
 
     private TenantSummary setStatus(UUID id, String status) {
