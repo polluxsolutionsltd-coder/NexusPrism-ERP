@@ -111,7 +111,7 @@ public class MaintenanceController {
             LEFT JOIN maintenance_visits v ON v.plan_id = p.id AND v.status = 'SCHEDULED'
             """;
 
-    private static final String VISIT_SQL = """
+    static final String VISIT_SQL = """
             SELECT v.id, v.legal_entity_id, v.number, v.plan_id, v.asset_id, a.number AS asset_number,
                    a.name AS asset_name, cu.name AS customer_name, a.site, a.location, v.contract_id,
                    c.number AS contract_number, v.kind, v.title, v.scheduled_for, v.assigned_to,
@@ -323,7 +323,7 @@ public class MaintenanceController {
                 .list();
     }
 
-    Visit visit(UUID id) {
+    public Visit visit(UUID id) {
         return jdbc.sql(VISIT_SQL + " WHERE v.id = :id").param("id", id).query(Visit.class).optional()
                 .orElseThrow(() -> Svc.notFound("Visit"));
     }
@@ -418,6 +418,11 @@ public class MaintenanceController {
     @PreAuthorize("hasAuthority('service.manage')")
     @Transactional
     public Visit complete(@PathVariable UUID id, @Valid @RequestBody CompleteRequest r) {
+        return completeVisit(id, r);
+    }
+
+    /** Records a scheduled visit as done and moves its plan on. Callers check access. */
+    public Visit completeVisit(UUID id, CompleteRequest r) {
         Visit v = requireScheduled(id);
         if (!RESULTS.contains(r.result())) {
             throw Svc.unprocessable("Choose pass, fail or adjusted");

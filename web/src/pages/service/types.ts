@@ -257,6 +257,8 @@ export interface TicketUpdate {
   assignedToName: string | null;
   createdByName: string | null;
   createdAt: string;
+  /** Sent from the field app; createdAt is when the technician did it. */
+  fromField: boolean;
 }
 
 export interface TicketDetail {

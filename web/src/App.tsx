@@ -204,6 +204,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
                 </select>
               </label>
             )}
+            {can('service.field') && <a className="button-link secondary" href="/field.html" title="The technicians' app for phones, works without signal">Field app</a>}
             <button className="secondary" onClick={() => onSignOut()}>
               Sign out
             </button>

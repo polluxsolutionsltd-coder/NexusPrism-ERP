@@ -164,7 +164,44 @@ Every move is kept in the return's history with who made it, and the list shows 
 days each return has been open. Assets with maintenance plans, visits or returns cannot be
 deleted.
 
-## Not in this phase yet
+## Field app (offline)
 
-The roadmap's offline field app (engineers recording visits and tickets on a phone without
-signal, synced later) is the remaining piece of after-sales, and builds on the screens above.
+Technicians work their tickets and maintenance visits from a phone at `/field.html`, with or
+without signal. It is a web app the phone can install to its home screen ("Add to Home
+screen"); there is nothing to download from an app store.
+
+**Who can use it.** People with the *Field work* permission (`service.field`): the new
+**Field technician** role, service managers and administrators. A technician sees only the
+jobs assigned to them, which means their sign-in must be linked to their employee record
+(People > Employees > Sign-in) and jobs must be assigned to that employee. The field role
+does not open the office service screens.
+
+**What it shows.** Open tickets assigned to the technician, most urgent first, and their
+maintenance visits for the next 60 days, with the customer's phone number (tap to call),
+the site and location, make, model, serial, warranty, the ticket's SLA deadlines and its
+history.
+
+**What they can do.** Start work, add notes and hours, put a ticket on hold, resolve it
+(saying what they did); complete a visit with pass, adjusted or fail, findings, the
+certificate or sticker number, hours and an updated checklist; take photos for either.
+Photos are shrunk on the phone (at most 1,600 px) to save data.
+
+**Without signal.** The app itself and the last job list stay on the phone, so it opens
+and works in a basement or a remote site. Work is saved on the phone at once and sent as
+soon as there is signal (also every few minutes, and on *Sync now*). The header shows
+Online or Offline and how many items are waiting to send.
+
+**When it is sent.** The server applies queued work in the order it was done and keeps the
+time it was done on the phone, so SLA response and resolution times are correct even if
+the phone was offline for hours. Each item carries an id made on the phone, so an item
+sent twice (a dropped connection) is applied once; photos sent twice are kept once. Work
+older than 14 days is refused (enter it in the office). If the office changed a job in the
+meantime (cancelled the visit, reassigned the ticket), that item is not applied and is
+listed under *Not accepted* with the reason; the rest still goes through. In the office,
+ticket updates that came from the field app say so.
+
+**Sign-in.** A sign-in lasts 8 hours. When it has expired, saved work stays on the phone and
+is sent after the technician signs in again; signing out also keeps unsent work.
+
+API: `GET /api/v1/field/jobs?entityId=`, `POST /api/v1/field/sync` (see `FieldController`).
+Photos use the normal attachments upload, which accepts technicians' own tickets and visits.

@@ -76,7 +76,7 @@ public class TicketController {
     }
 
     public record Update(long id, String note, BigDecimal hours, String fromStatus, String toStatus,
-            String assignedToName, String createdByName, OffsetDateTime createdAt) {
+            String assignedToName, String createdByName, OffsetDateTime createdAt, boolean fromField) {
     }
 
     public record TicketDetail(Ticket ticket, List<Update> updates) {
@@ -208,10 +208,15 @@ public class TicketController {
     @PreAuthorize("hasAuthority('service.read')")
     @Transactional(readOnly = true)
     public TicketDetail get(@PathVariable UUID id) {
+        return detail(id);
+    }
+
+    /** A ticket with its history. Callers check access; the field app uses it for assigned jobs. */
+    public TicketDetail detail(UUID id) {
         Ticket t = find(id);
         List<Update> updates = jdbc.sql("""
                 SELECT u.id, u.note, u.hours, u.from_status, u.to_status, s.name AS assigned_to_name,
-                       us.full_name AS created_by_name, u.created_at
+                       us.full_name AS created_by_name, u.created_at, u.from_field
                 FROM service_ticket_updates u
                 LEFT JOIN staff s ON s.id = u.assigned_to
                 LEFT JOIN users us ON us.id = u.created_by
@@ -350,6 +355,16 @@ public class TicketController {
     @PreAuthorize("hasAuthority('service.manage')")
     @Transactional
     public TicketDetail addUpdate(@PathVariable UUID id, @RequestBody UpdateRequest r) {
+        return applyUpdate(id, r, OffsetDateTime.now(), false);
+    }
+
+    /**
+     * Adds a note, time, status change or reassignment to a ticket, as made at the given time.
+     * The field app passes the time the technician did it on the phone, which may be hours
+     * before it reaches the server; it is never earlier than the ticket's latest status change, so
+     * the status history stays in order. Callers check access.
+     */
+    public TicketDetail applyUpdate(UUID id, UpdateRequest r, OffsetDateTime at, boolean fromField) {
         Ticket t = lock(id);
         String note = Svc.blankToNull(r.note());
         String to = Svc.blankToNull(r.status());
@@ -376,7 +391,16 @@ public class TicketController {
         if (reassign) {
             requireStaff(t.legalEntityId(), r.assignedTo());
         }
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = at;
+        OffsetDateTime latest = jdbc.sql("""
+                        SELECT max(created_at) FROM service_ticket_updates WHERE ticket_id = :id AND to_status IS NOT NULL
+                        """)
+                .param("id", id).query(OffsetDateTime.class).optional().orElse(null);
+        for (OffsetDateTime floor : new OffsetDateTime[] {t.openedAt(), t.waitingSince(), latest}) {
+            if (floor != null && now.isBefore(floor)) {
+                now = floor;
+            }
+        }
         if (to != null) {
             Set<LocalDate> holidays = holidays();
             if (t.status().equals("WAITING")) {
@@ -414,11 +438,11 @@ public class TicketController {
                     .param("id", id).update();
         }
         insertUpdate(t.legalEntityId(), id, note, r.hours(), to == null ? null : t.status(), to,
-                reassign ? r.assignedTo() : null);
+                reassign ? r.assignedTo() : null, now, fromField);
         if (to != null) {
             audit.record(AuthenticatedUser.userId(), "TICKET_" + to, "service_ticket", id, Map.of("number", t.number()));
         }
-        return get(id);
+        return detail(id);
     }
 
     // ---- helpers ---------------------------------------------------------------------------
@@ -537,11 +561,18 @@ public class TicketController {
 
     private void insertUpdate(UUID entityId, UUID ticketId, String note, BigDecimal hours, String from, String to,
             UUID assignee) {
+        insertUpdate(entityId, ticketId, note, hours, from, to, assignee, OffsetDateTime.now(), false);
+    }
+
+    private void insertUpdate(UUID entityId, UUID ticketId, String note, BigDecimal hours, String from, String to,
+            UUID assignee, OffsetDateTime at, boolean fromField) {
         jdbc.sql("""
                 INSERT INTO service_ticket_updates (tenant_id, legal_entity_id, ticket_id, note, hours, from_status,
-                    to_status, assigned_to, created_by)
-                VALUES (:tenant, :entity, :ticket, :note, :hours, :from, :to, :assignee, :user)
+                    to_status, assigned_to, created_by, created_at, from_field)
+                VALUES (:tenant, :entity, :ticket, :note, :hours, :from, :to, :assignee, :user, :at, :field)
                 """)
+                .param("at", at)
+                .param("field", fromField)
                 .param("tenant", TenantContext.require())
                 .param("entity", entityId)
                 .param("ticket", ticketId)

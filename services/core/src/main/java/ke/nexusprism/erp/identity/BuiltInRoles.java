@@ -12,7 +12,7 @@ import ke.nexusprism.erp.security.Permissions;
  * their roles allows.
  *
  * <p>Seeded for new organisations by {@link RoleRepository#seedSystemRoles()} and for existing
- * ones by the V22 Java migration, both from this list.
+ * ones by the V23 and V25 Java migrations, both from this list.
  */
 public final class BuiltInRoles {
 
@@ -77,8 +77,12 @@ public final class BuiltInRoles {
             new Definition("SERVICE_MANAGER", "Service manager",
                     "Installed base, service contracts, helpdesk, maintenance and returns;"
                             + " can view sales, projects and stock",
-                    List.of(ENTITIES_READ, SERVICE_READ, SERVICE_MANAGE,
+                    List.of(ENTITIES_READ, SERVICE_READ, SERVICE_MANAGE, SERVICE_FIELD,
                             SALES_READ, PROJECTS_READ, INVENTORY_READ, TIMESHEETS_RECORD)),
+            new Definition("FIELD_TECHNICIAN", "Field technician",
+                    "Works the tickets and maintenance visits assigned to them from the field app, also without"
+                            + " signal: notes, hours, status, results and photos. Their own leave, pay and hours too",
+                    List.of(ENTITIES_READ, SERVICE_FIELD, TIMESHEETS_RECORD)),
             new Definition("STAFF", "Staff (self-service)",
                     "Their own leave and payslips, and booking their own hours on projects. Nothing else",
                     List.of(ENTITIES_READ, TIMESHEETS_RECORD)));
