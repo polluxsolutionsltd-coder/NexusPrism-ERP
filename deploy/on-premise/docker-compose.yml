@@ -1,0 +1,68 @@
+# NexusPrism ERP on your own server. See README.md for installing, backups and updates.
+#
+#   ./install.sh               first installation
+#   ./backup.sh                a database backup into ./backups
+#   ./update.sh <version>      move to a new version (takes a backup first)
+#
+# Settings come from .env (made by install.sh from .env.example).
+name: nexusprism
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+      TZ: ${TZ:-Africa/Nairobi}
+    volumes:
+      - ./db/init.sh:/docker-entrypoint-initdb.d/10-nexusprism.sh:ro
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nexusprism"]
+      interval: 5s
+      retries: 30
+
+  app:
+    image: ${NEXUSPRISM_IMAGE:-ghcr.io/polluxsolutionsltd-coder/nexusprism-erp-onprem}:${NEXUSPRISM_VERSION:?set NEXUSPRISM_VERSION in .env}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://erp_owner:${DB_OWNER_PASSWORD}@db:5432/nexusprism
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      PLATFORM_ADMIN_KEY: ${PLATFORM_ADMIN_KEY:?set PLATFORM_ADMIN_KEY in .env}
+      # A licence key can also be put in ./licence/licence.txt; one installed in the operator console wins.
+      NEXUSPRISM_LICENCE_FILE: /licence/licence.txt
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-15}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx1g -XX:+UseG1GC}
+      TZ: ${TZ:-Africa/Nairobi}
+    volumes:
+      - ./licence:/licence:ro
+    ports:
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-8080}:8080"
+
+  # HTTPS with a free certificate from Let's Encrypt, for a server reachable from the internet
+  # under DOMAIN. Start with: docker compose --profile https up -d  (install.sh does this when DOMAIN is set)
+  https:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

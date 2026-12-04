@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 fake="$(mktemp -d)"
 trap 'rm -rf "$fake"' EXIT
 printf '#!/usr/bin/env bash\ncat >/dev/null\necho "psql $* sslmode=${PGSSLMODE:-} pw=$PGPASSWORD"\n' > "$fake/psql"
-printf '#!/usr/bin/env bash\necho "DB_URL=$DB_URL owner=$DB_OWNER_USER pw=$DB_OWNER_PASSWORD"\n' > "$fake/java"
+printf '#!/usr/bin/env bash\necho "DB_URL=${DB_URL:-} owner=${DB_OWNER_USER:-} pw=${DB_OWNER_PASSWORD:-} args=$*"\n' > "$fake/java"
 chmod +x "$fake/psql" "$fake/java"
 
 failures=0
@@ -32,5 +32,17 @@ check 'jdbc:postgresql://h/db?user=u&password=secret' 'pw=secret'
 check 'jdbc:postgresql://h/db?ssl=true' "Received (password masked"
 check 'neondb' "Received (password masked, 6 characters): 'neondb'"
 
+# The on-premise edition always runs in on-premise mode; the hosted image never does.
+echo ON_PREMISE > "$fake/EDITION"
+out="$(PATH="$fake:$PATH" EDITION_FILE="$fake/EDITION" NEXUSPRISM_DEPLOYMENT_MODE=SAAS bash "$here/entrypoint.sh" 2>&1 || true)"
+if [[ "$out" != *"-Dnexusprism.deployment.mode=ON_PREMISE -jar"* ]]; then
+  echo "FAIL: on-premise edition"; echo "  got: $out"; failures=$((failures + 1))
+fi
+echo SAAS > "$fake/EDITION"
+out="$(PATH="$fake:$PATH" EDITION_FILE="$fake/EDITION" bash "$here/entrypoint.sh" 2>&1 || true)"
+if [[ "$out" == *"deployment.mode"* ]]; then
+  echo "FAIL: hosted edition"; echo "  got: $out"; failures=$((failures + 1))
+fi
+
 if (( failures > 0 )); then exit 1; fi
-echo "entrypoint DATABASE_URL parsing: all checks passed"
+echo "entrypoint DATABASE_URL parsing and edition: all checks passed"

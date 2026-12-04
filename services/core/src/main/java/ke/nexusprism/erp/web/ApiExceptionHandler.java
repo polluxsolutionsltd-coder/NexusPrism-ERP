@@ -30,6 +30,11 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
     }
 
+    @ExceptionHandler(ke.nexusprism.erp.licensing.LicenceCodec.InvalidLicenceException.class)
+    ProblemDetail handle(ke.nexusprism.erp.licensing.LicenceCodec.InvalidLicenceException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    }
+
     /**
      * A body that cannot be read, such as letters in an amount or a malformed date, names the
      * field and the value instead of a bare "Failed to read request".

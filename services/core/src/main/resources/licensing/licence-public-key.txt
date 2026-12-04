@@ -1,0 +1,1 @@
+NOT-SET-UP: replace this line with Pollux's licence public key (see tools/licence/README.md)

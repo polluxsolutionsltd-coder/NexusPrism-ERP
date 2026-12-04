@@ -48,8 +48,13 @@ public class SignupController {
     private final JdbcClient jdbc;
     private final Map<String, Deque<Instant>> attempts = new ConcurrentHashMap<>();
 
-    public SignupController(SignupProperties properties, TenantProvisioningService provisioning, JdbcClient jdbc) {
+    private final boolean open;
+
+    public SignupController(SignupProperties properties, TenantProvisioningService provisioning, JdbcClient jdbc,
+            ke.nexusprism.erp.licensing.LicensingProperties deployment) {
         this.properties = properties;
+        // An on-premise installation belongs to one customer: nobody signs up to it.
+        this.open = properties.enabled() && !deployment.onPremise();
         this.provisioning = provisioning;
         this.jdbc = jdbc;
     }
@@ -59,7 +64,7 @@ public class SignupController {
 
     @GetMapping
     public Status status() {
-        return new Status(properties.enabled(), properties.trialDays(), CountryPacks.all());
+        return new Status(open, properties.trialDays(), CountryPacks.all());
     }
 
     public record Availability(String slug, boolean available, String reason) {
@@ -137,7 +142,7 @@ public class SignupController {
     }
 
     private void requireEnabled() {
-        if (!properties.enabled()) {
+        if (!open) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Sign-up is not open");
         }
     }

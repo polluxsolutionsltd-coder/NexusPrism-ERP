@@ -3,7 +3,7 @@ import { useSession } from '../session';
 import { useLoad } from '../hooks';
 import { money } from '../format';
 import { Empty, ErrorText, Loading, StatusTag } from '../components/ui';
-import { INVOICE_STATUS, STATE_LABEL, limit, type Plan, type Subscription, type SubscriptionInvoice } from '../billing/types';
+import { INVOICE_STATUS, LICENCE_STATE, STATE_LABEL, limit, type LicenceStatus, type Plan, type Subscription, type SubscriptionInvoice } from '../billing/types';
 
 interface Billing {
   subscription: Subscription;
@@ -39,6 +39,7 @@ export function BillingPage() {
   if (b.error) return <ErrorText error={b.error} />;
   if (!b.data) return <Loading what="billing" />;
   const { subscription: s, usage, plans, invoices } = b.data;
+  if (s.billingCycle === 'LICENCE') return <LicencePage usage={usage} />;
   const open = invoices.find((i) => i.status === 'ISSUED');
   const billed = s.state !== 'COMPLIMENTARY';
   const cycle = chosenCycle ?? s.billingCycle;
@@ -144,6 +145,59 @@ export function BillingPage() {
           </tbody>
         </table>
       )}
+    </section>
+  );
+}
+
+/** An on-premise installation: the licence from Pollux in place of plans and invoices. */
+function LicencePage({ usage }: { usage: { users: number; companies: number } }) {
+  const { api } = useSession();
+  const st = useLoad(() => api.get<LicenceStatus>('/api/v1/licence'), []);
+  if (st.error) return <ErrorText error={st.error} />;
+  if (!st.data) return <Loading what="the licence" />;
+  const { licence: l, state, daysLeft } = st.data;
+  const tone = st.data.readOnly ? 'tone-bad' : state === 'LICENSED' ? 'tone-good' : 'tone-info';
+  return (
+    <section>
+      <h2>Licence</h2>
+      <p className="muted small">This copy of NexusPrism ERP runs on your own servers under a licence from Pollux Solutions.</p>
+      <div className="billing-summary">
+        <div className="stat">
+          <span className="muted small">Licensed to</span>
+          <strong>{l?.customer ?? '—'}</strong>
+          <span className={`tag ${tone}`}>{LICENCE_STATE[state]}</span>
+        </div>
+        <div className="stat">
+          <span className="muted small">Valid until</span>
+          <strong>{l ? date(l.expiresOn) : '—'}</strong>
+          {daysLeft !== null && daysLeft >= 0 && <span className="muted small">{daysLeft} day{daysLeft === 1 ? '' : 's'} left</span>}
+        </div>
+        <div className="stat">
+          <span className="muted small">Active users</span>
+          <strong>{usage.users}{l?.maxUsers != null && ` of ${l.maxUsers}`}</strong>
+        </div>
+        <div className="stat">
+          <span className="muted small">Companies</span>
+          <strong>{usage.companies}{l?.maxCompanies != null && ` of ${l.maxCompanies}`}</strong>
+        </div>
+      </div>
+      {l ? (
+        <table className="details">
+          <tbody>
+            <tr><th>Edition</th><td>{l.plan}</td></tr>
+            <tr><th>Users</th><td>{limit(l.maxUsers, 'user', 'users')} in each workspace</td></tr>
+            <tr><th>Companies</th><td>{limit(l.maxCompanies, 'company', 'companies')} in each workspace</td></tr>
+            <tr><th>Workspaces</th><td>{l.maxWorkspaces}</td></tr>
+            <tr><th>Own branding without “Powered by”</th><td>{l.whiteLabel ? 'Included' : 'Not included'}</td></tr>
+            <tr><th>Support and updates until</th><td>{l.supportUntil ? date(l.supportUntil) : 'Not included'}</td></tr>
+            <tr><th>Grace after expiry</th><td>{l.graceDays} days, then read-only until renewed</td></tr>
+            <tr><th>Licence number</th><td className="muted small">{l.id}</td></tr>
+          </tbody>
+        </table>
+      ) : (
+        <p className="inline-note">{st.data.problem ?? 'No licence is installed.'} Your IT team installs the licence key from Pollux in the operator console (/#/platform).</p>
+      )}
+      <p className="muted small">To renew or add users, contact Pollux Solutions. The new licence key is installed in the operator console and works straight away.</p>
     </section>
   );
 }

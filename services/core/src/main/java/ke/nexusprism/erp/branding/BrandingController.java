@@ -43,7 +43,11 @@ public class BrandingController {
     private final SubscriptionService subscriptions;
     private final AuditService audit;
 
-    public BrandingController(JdbcClient jdbc, SubscriptionService subscriptions, AuditService audit) {
+    private final ke.nexusprism.erp.licensing.LicenceService licences;
+
+    public BrandingController(JdbcClient jdbc, SubscriptionService subscriptions, AuditService audit,
+            ke.nexusprism.erp.licensing.LicenceService licences) {
+        this.licences = licences;
         this.jdbc = jdbc;
         this.subscriptions = subscriptions;
         this.audit = audit;
@@ -172,11 +176,25 @@ public class BrandingController {
         if ((slug == null || slug.isBlank()) && (host == null || host.isBlank())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Give a workspace address or a host");
         }
-        return jdbc.sql("SELECT * FROM public_branding(:slug, :host)")
+        PublicBranding b = jdbc.sql("SELECT * FROM public_branding(:slug, :host)")
                 .param("slug", slug == null || slug.isBlank() ? null : slug.trim())
                 .param("host", host == null || host.isBlank() ? null : host.trim())
                 .query(PublicBranding.class).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No such workspace"));
+        if (licences.onPremise()) {
+            // On-premise, the licence decides white-labelling, not the workspace's hosted plan.
+            var licence = licences.status().licence();
+            boolean hide = b.hidePoweredBy() || hiddenWanted(b.slug());
+            b = new PublicBranding(b.slug(), b.name(), b.appName(), b.primaryColor(), b.hasLogo(), b.logoUpdatedAt(),
+                    hide && licence != null && licence.whiteLabel());
+        }
+        return b;
+    }
+
+    /** Whether the workspace asked to hide "Powered by", whatever its hosted plan says. */
+    private boolean hiddenWanted(String slug) {
+        return jdbc.sql("SELECT hide_powered_by FROM public_branding_hide_wanted(:slug)").param("slug", slug)
+                .query(Boolean.class).optional().orElse(false);
     }
 
     record LogoRow(byte[] logo, String logoType) {

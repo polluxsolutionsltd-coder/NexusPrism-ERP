@@ -84,7 +84,14 @@ fi
 # whole process stays well under 512 MB. Override with JAVA_OPTS if needed.
 : "${DB_POOL_SIZE:=5}"
 export DB_POOL_SIZE
-echo "Starting NexusPrism core"
+# The on-premise image is built with EDITION=ON_PREMISE. Passed as a system property, it
+# outranks any environment setting, so the installation always runs under its licence.
+edition_opts=""
+if [[ -f "${EDITION_FILE:-/app/EDITION}" ]] && [[ "$(cat "${EDITION_FILE:-/app/EDITION}")" == "ON_PREMISE" ]]; then
+  edition_opts="-Dnexusprism.deployment.mode=ON_PREMISE"
+fi
+
+echo "Starting NexusPrism core${edition_opts:+ (on-premise edition)}"
 # shellcheck disable=SC2086
 exec java ${JAVA_OPTS:--Xmx220m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss256k} \
-  -jar "${APP_JAR:-/app/app.jar}"
+  ${edition_opts} -jar "${APP_JAR:-/app/app.jar}"
