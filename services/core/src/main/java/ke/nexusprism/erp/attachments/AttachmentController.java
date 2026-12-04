@@ -155,7 +155,9 @@ public class AttachmentController {
             @RequestParam(required = false) String notes, @RequestParam(required = false) String contentType,
             InputStream body) throws IOException {
         RecordType type = RecordType.of(recordType);
-        require(type.manage);
+        if (!fieldJob(type, recordId)) {
+            require(type.manage);
+        }
         UUID entityId = recordCompany(type, recordId);
         String name = cleanFileName(fileName);
         String cat = category(category);
@@ -176,6 +178,21 @@ public class AttachmentController {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE,
                     "Files can be up to " + (MAX_BYTES / 1024 / 1024) + " MB. Compress the file or split it into parts.");
         }
+        // A file sent again (the field app retrying after a dropped connection) is kept once.
+        String sha = sha256(data);
+        var existing = jdbc.sql("""
+                SELECT id FROM attachments WHERE record_type = :type AND record_id = :record AND sha256 = :sha
+                  AND file_name = :fileName
+                """)
+                .param("type", type.name())
+                .param("record", recordId)
+                .param("sha", sha)
+                .param("fileName", name)
+                .query(UUID.class)
+                .optional();
+        if (existing.isPresent()) {
+            return find(existing.get());
+        }
         UUID id = UUID.randomUUID();
         UUID tenant = TenantContext.require();
         jdbc.sql("""
@@ -195,7 +212,7 @@ public class AttachmentController {
                 .param("fileName", name)
                 .param("contentType", contentType(name, contentType))
                 .param("size", (long) data.length)
-                .param("sha", sha256(data))
+                .param("sha", sha)
                 .param("notes", cleanNotes)
                 .param("user", AuthenticatedUser.userIdOrNull())
                 .update();
@@ -347,6 +364,26 @@ public class AttachmentController {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Technicians with field access may add photos and job cards to the tickets and
+     * maintenance visits assigned to them, without wider service rights.
+     */
+    private boolean fieldJob(RecordType type, UUID recordId) {
+        if (type != RecordType.TICKET && type != RecordType.MAINTENANCE_VISIT) {
+            return false;
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities().stream().noneMatch(a -> Permissions.SERVICE_FIELD.equals(a.getAuthority()))) {
+            return false;
+        }
+        return jdbc.sql("SELECT count(*) FROM " + type.table + " r JOIN staff s ON s.id = r.assigned_to"
+                        + " WHERE r.id = :id AND s.user_id = :user")
+                .param("id", recordId)
+                .param("user", AuthenticatedUser.userId())
+                .query(Integer.class)
+                .single() > 0;
     }
 
     private static void require(String permission) {

@@ -87,6 +87,8 @@ public final class Permissions {
     public static final String SERVICE_READ = "service.read";
     /** Maintain assets and service contracts; log and work helpdesk tickets. */
     public static final String SERVICE_MANAGE = "service.manage";
+    /** See the tickets and maintenance visits assigned to them, and work them from the field app. */
+    public static final String SERVICE_FIELD = "service.field";
 
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, ROLES_MANAGE, AUDIT_READ,
@@ -97,7 +99,7 @@ public final class Permissions {
             PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
             HR_READ, HR_MANAGE, HR_REQUEST, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
-            SERVICE_READ, SERVICE_MANAGE,
+            SERVICE_READ, SERVICE_MANAGE, SERVICE_FIELD,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(

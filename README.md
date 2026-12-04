@@ -8,7 +8,7 @@ the first tenant, with one legal entity each.
 > **Status:** Phases 0 to 3 are delivered: tenants and companies, sales, purchasing, accounting,
 > KRA eTIMS, intercompany, business lines and commissions, tenders and projects, inventory,
 > project delivery and billing, cabling and data centre builds, HR and payroll. Phase 4
-> (after-sales) is in progress. See [docs/architecture.md](docs/architecture.md),
+> (after-sales, including the offline field app for technicians) is delivered. See [docs/architecture.md](docs/architecture.md),
 > [docs/phase-1.md](docs/phase-1.md), [docs/phase-2.md](docs/phase-2.md),
 > [docs/phase-3.md](docs/phase-3.md) and [docs/phase-4.md](docs/phase-4.md).
 

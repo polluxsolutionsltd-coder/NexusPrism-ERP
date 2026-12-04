@@ -189,7 +189,7 @@ function TicketView({ id, onChanged }: { id: string; onChanged: () => void }) {
                 <strong>{u.toStatus ? `${label(TICKET_STATUSES, u.fromStatus)} → ${label(TICKET_STATUSES, u.toStatus)}` : u.assignedToName ? 'Assigned' : 'Note'}</strong>
                 {u.assignedToName && <> to {u.assignedToName}</>}
                 {u.hours != null && <> · {Number(u.hours)} h worked</>}{' '}
-                <span className="muted">{when(u.createdAt)}{u.createdByName ? ` · ${u.createdByName}` : ''}</span>
+                <span className="muted">{when(u.createdAt)}{u.createdByName ? ` · ${u.createdByName}` : ''}{u.fromField ? ' · from the field app' : ''}</span>
               </div>
               {u.note && <div className="history-note">{u.note}</div>}
             </li>

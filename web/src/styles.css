@@ -301,3 +301,6 @@ fieldset.roles legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.85rem; 
 .change-list ins { color: #1b7a3a; text-decoration: none; font-weight: 600; }
 .access-self { background: #f0eef5; color: var(--np-muted); }
 .access-request { background: #e5f8fd; color: #054f69; outline: 1px dashed #7fd3ea; }
+a.button-link { display: inline-block; padding: 0.55rem 1.1rem; border-radius: 6px; font-weight: 600; text-decoration: none; }
+a.button-link.secondary { background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); }
+a.button-link.secondary:hover { background: var(--np-violet-soft); }

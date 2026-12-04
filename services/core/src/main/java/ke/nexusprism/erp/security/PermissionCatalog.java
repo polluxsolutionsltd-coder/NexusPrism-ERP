@@ -50,6 +50,9 @@ public final class PermissionCatalog {
                             "Sign off material requisitions and other people's timesheets"))),
             new Module("service", "Service", List.of(
                     p(SERVICE_READ, Level.VIEW, "View service", "See the installed base, service contracts and helpdesk"),
+                    p(SERVICE_FIELD, Level.EDIT, "Field work",
+                            "See the tickets and maintenance visits assigned to them and work them from the field app,"
+                                    + " also without signal"),
                     p(SERVICE_MANAGE, Level.EDIT, "Edit service",
                             "Change assets and contracts, log and work tickets, maintenance and returns"))),
             new Module("inventory", "Inventory", List.of(

@@ -29,6 +29,9 @@ nexusprism:
 
 server:
   port: ${PORT:8080}
+  # The field app's manifest, so phones offer to install it.
+  mime-mappings:
+    webmanifest: application/manifest+json
 
 management:
   endpoints:
