@@ -2,7 +2,7 @@
 // scripts and styles, and the logo) on the phone so the app opens without signal. Job data
 // and work waiting to be sent live in the app's own storage (IndexedDB), not here, and API
 // calls always go to the network.
-const CACHE = 'np-field-v1';
+const CACHE = 'np-field-v2';
 const SHELL = ['/field.html', '/field.webmanifest', '/favicon.png', '/logo-full.png', '/logo-mark.png', '/field-icon-192.png'];
 
 async function cacheShell() {
