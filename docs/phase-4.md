@@ -78,3 +78,38 @@ Invoices are drafts in the company's base currency, tagged with the contract's b
 line, for Sales to check and post (and send to eTIMS) as usual. Cancelling a draft frees its
 periods to be invoiced again. Suspended and cancelled contracts are not billed, nor are
 contracts with no fee (such as a free warranty).
+
+## Helpdesk
+
+A ticket (`TKT-000001`) is a fault, service request, question or change from a customer,
+usually about one of its assets. It records how it came in (phone, email, WhatsApp, on site,
+a monitoring alert), who reported it, what they said, its priority and who is working on it.
+Photos, logs and job cards can be attached.
+
+**Which targets apply.** If the asset is on a live service contract (active, started and not
+ended), that contract's support hours and its response and resolution hours for the
+ticket's priority apply. Otherwise the default targets apply, in business hours, and the
+ticket shows as chargeable unless the asset is under warranty. The targets are fixed when the
+ticket is logged; changing the priority, asset or contract later works them out again from
+when the ticket was logged.
+
+**The clock.** With 24/7 cover every hour counts. With business-hours cover only Monday to
+Friday, 08:00 to 17:00 Nairobi time, counts, and the public holidays kept under People do
+not: a ticket logged on Friday at 16:00 with four hours to respond is due on Monday at 11:00.
+A ticket can be logged after the fact by giving the time it was reported.
+
+**Working a ticket.** Each update can carry a note, hours worked, a new status and a new
+assignee. The first note or status change counts as the response. Statuses:
+
+- New, In progress, Waiting on customer: open. While a ticket waits on the customer the
+  resolution clock stops, and the covered time spent waiting is added to the deadline.
+- Resolved: needs a note saying how, which becomes the resolution. Closed follows Resolved.
+  Both can be reopened.
+- Cancelled: final.
+
+A target is missed when the response or resolution came after its deadline, or the deadline
+has passed with neither. The helpdesk shows open tickets, the ones assigned to you, late
+ones and all; counts of open, critical and high, unassigned and late tickets; and the share of
+tickets resolved on time over the last 30 days.
+
+Assets and contracts with tickets cannot be deleted.

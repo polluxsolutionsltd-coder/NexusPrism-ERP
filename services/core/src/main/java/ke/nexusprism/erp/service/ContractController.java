@@ -379,9 +379,10 @@ public class ContractController {
                 Map.of("number", c.number()));
     }
 
-    /** Overridden as later service records come to point at contracts. */
+    /** Whether tickets or other service records point at it. */
     boolean inUseElsewhere(UUID id) {
-        return false;
+        return jdbc.sql("SELECT count(*) > 0 FROM service_tickets WHERE contract_id = :id").param("id", id)
+                .query(Boolean.class).single();
     }
 
     // ---- billing ---------------------------------------------------------------------------
