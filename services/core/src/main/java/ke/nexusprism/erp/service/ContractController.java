@@ -134,7 +134,7 @@ public class ContractController {
                         WHEN c.start_date > current_date THEN 'NOT_STARTED'
                         WHEN c.end_date < current_date THEN 'ENDED'
                         ELSE 'ACTIVE' END AS state,
-                   (c.status = 'ACTIVE' AND c.end_date BETWEEN current_date AND current_date + 60) AS ends_soon,
+                   coalesce(c.status = 'ACTIVE' AND c.end_date BETWEEN current_date AND current_date + 60, false) AS ends_soon,
                    c.renewed_from_id, rf.number AS renewed_from_number,
                    (SELECT min(n.number) FROM service_contracts n WHERE n.renewed_from_id = c.id) AS renewed_to_number,
                    c.notes,
