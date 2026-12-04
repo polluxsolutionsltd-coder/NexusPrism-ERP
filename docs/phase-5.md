@@ -152,3 +152,42 @@ API: `/api/v1/revenue/arrangements` (with `/activate`, `/cancel` and
 `/obligations/{id}/satisfy`), `/api/v1/revenue/schedules`, `/api/v1/revenue/position` and
 `/api/v1/revenue/recognise`; sales invoice lines take `serviceFrom` and `serviceTo`, and
 invoices `revenueArrangementId`. Database: `V31__revenue_recognition.sql`.
+
+## Part 4: group consolidation
+
+**Accounting → Group consolidation** adds every company in the group together, in the group
+currency (the tenant's base currency), for any period: a consolidated profit and loss for the
+period and a consolidated balance sheet at its end, with one column per company, a column of
+eliminations and the group total. Anyone with `accounting.read` can see it.
+
+**Translation (IAS 21).** A company keeping its books in another currency is translated with
+the rates entered under *Translation rates* (permission `accounting.manage`): one unit of its
+currency in the group currency, a closing rate and an average rate per period end. The report
+uses the latest rates dated on or before its end date, and refuses to run, naming the
+currencies, until every foreign company has a rate. Assets and liabilities are translated at
+the closing rate, income and expenses at the average rate. On the balance sheet, earnings
+before the period are shown at the closing rate and the period's profit at the average rate;
+what is left over is the **foreign currency translation reserve**, which grows or shrinks as
+rates move.
+
+**Eliminations.** What group companies owe each other (the *due from* and *due to group
+companies* accounts) and their trading with each other in the period (intercompany revenue
+and charges, plus any other income or expense account used on an invoice to, or a bill from,
+a group company, such as a buyer booking a group bill to cost of sales) are taken out. When
+the two sides do not agree, for example an invoice the buyer has not booked yet, or
+balances translated at different rates, the gap is shown on its own **intercompany
+difference** line and flagged, rather than hidden, so the group still balances. The
+intercompany reconciliation on the Group tab shows which documents cause it. VAT is
+real tax owed and is not eliminated.
+
+Simplifications, for now: the whole group is always consolidated (there is no partial
+group, since intercompany balances are not split by counterparty in the ledger); share
+capital and earnings brought forward are translated at the closing rate rather than
+historical rates; profit left in stock bought from a group company (unrealised profit), and
+investments in subsidiaries against their share capital, are not eliminated; there are no
+minority interests.
+
+API: `GET /api/v1/accounting/consolidation?from&to`, and `GET`/`PUT
+/api/v1/accounting/consolidation/rates` and `DELETE
+/api/v1/accounting/consolidation/rates/{currency}/{periodEnd}`. Database:
+`V32__consolidation.sql`.
