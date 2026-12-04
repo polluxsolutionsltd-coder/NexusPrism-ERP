@@ -63,7 +63,8 @@ public class MasterDataController {
 
     /** Items, with what the given company holds of each when {@code entityId} is passed. */
     @GetMapping("/items")
-    @PreAuthorize("hasAuthority('inventory.read') or hasAuthority('sales.read') or hasAuthority('purchasing.read')")
+    @PreAuthorize("hasAuthority('inventory.read') or hasAuthority('sales.read') or hasAuthority('purchasing.read')"
+            + " or hasAuthority('engineering.read')")
     @Transactional(readOnly = true)
     public List<Item> items(@RequestParam(required = false) UUID entityId) {
         return jdbc.sql("SELECT " + ITEM_COLUMNS + """

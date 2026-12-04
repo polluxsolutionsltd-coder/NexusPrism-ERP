@@ -55,6 +55,13 @@ public final class PermissionCatalog {
                                     + " also without signal"),
                     p(SERVICE_MANAGE, Level.EDIT, "Edit service",
                             "Change assets and contracts, log and work tickets, maintenance and returns"))),
+            new Module("engineering", "Engineering", List.of(
+                    p(ENGINEERING_READ, Level.VIEW, "View engineering",
+                            "See products, bills of materials, change orders and firmware releases"),
+                    p(ENGINEERING_MANAGE, Level.EDIT, "Edit engineering",
+                            "Add products, draft BOM revisions, raise change orders and draft firmware releases"),
+                    p(ENGINEERING_APPROVE, Level.APPROVE, "Approve engineering changes",
+                            "Approve or reject change orders, and release or withdraw firmware"))),
             new Module("inventory", "Inventory", List.of(
                     p(INVENTORY_READ, Level.VIEW, "View stock", "See items, warehouses, stock levels, serials and reels"),
                     p(INVENTORY_MANAGE, Level.EDIT, "Move stock",
