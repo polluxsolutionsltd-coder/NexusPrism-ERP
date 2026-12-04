@@ -23,17 +23,19 @@ public final class CountryPacks {
                 "VAT 16%, 8% on petroleum products. eTIMS signing and statutory payroll (PAYE, NSSF, SHIF, "
                         + "Housing Levy, NITA) are built in."));
         add(new CountryPack("UG", "Uganda", "UGX", "VAT", "TIN", "Uganda Revenue Authority (URA)",
-                categories("VAT", "0.18", null), "URA EFRIS", false, false,
-                "VAT 18%. EFRIS fiscal invoices are issued outside the ERP for now."));
+                categories("VAT", "0.18", null), "URA EFRIS", false, true,
+                "VAT 18%. EFRIS fiscal invoices are issued outside the ERP for now. Payroll: PAYE and NSSF."));
         add(new CountryPack("TZ", "Tanzania", "TZS", "VAT", "TIN", "Tanzania Revenue Authority (TRA)",
-                categories("VAT", "0.18", null), "TRA VFD/EFD", false, false,
+                categories("VAT", "0.18", null), "TRA VFD/EFD", false, true,
                 "VAT 18% on the mainland. Zanzibar's 15% rate and the planned 16% rate for electronic B2C "
-                        + "payments are not covered. Fiscal receipts (VFD/EFD) are issued outside the ERP for now."));
+                        + "payments are not covered. Fiscal receipts (VFD/EFD) are issued outside the ERP for now. "
+                        + "Payroll: PAYE, NSSF, SDL and WCF."));
         add(new CountryPack("RW", "Rwanda", "RWF", "VAT", "TIN", "Rwanda Revenue Authority (RRA)",
-                categories("VAT", "0.18", null), "RRA EBM", false, false,
-                "VAT 18%. EBM receipts are issued outside the ERP for now."));
+                categories("VAT", "0.18", null), "RRA EBM", false, true,
+                "VAT 18%. EBM receipts are issued outside the ERP for now. Payroll: PAYE, RSSB pension, maternity, "
+                        + "occupational hazards and CBHI."));
         add(new CountryPack("ET", "Ethiopia", "ETB", "VAT", "TIN", "Ministry of Revenues",
-                categories("VAT", "0.15", null), null, false, false, "VAT 15%."));
+                categories("VAT", "0.15", null), null, false, true, "VAT 15%. Payroll: employment income tax and pension."));
         add(new CountryPack("DJ", "Djibouti", "DJF", "TVA", "NIF", "Direction des Impôts",
                 categories("TVA", "0.10", null), null, false, false, "TVA 10%."));
         // Somaliland has no ISO country code; XS is from the user-assigned range.

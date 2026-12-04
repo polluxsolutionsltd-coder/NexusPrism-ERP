@@ -14,6 +14,7 @@ import ke.nexusprism.erp.commissions.CommissionService;
 import ke.nexusprism.erp.countries.CountryPack;
 import ke.nexusprism.erp.countries.CountryPacks;
 import ke.nexusprism.erp.documents.TaxCode;
+import ke.nexusprism.erp.payroll.GeneralPayCalculator;
 import ke.nexusprism.erp.documents.pdf.PrintableDocument.Company;
 import ke.nexusprism.erp.documents.pdf.PrintableDocument.Etims;
 import ke.nexusprism.erp.documents.pdf.PrintableDocument.Field;
@@ -553,28 +554,63 @@ public class DocumentPdfController {
             }
         }
         earnings.add(List.of("Gross pay", money(s.grossPay())));
-        var statutory = new ArrayList<List<String>>();
-        statutory.add(List.of("NSSF tier I", money(s.nssfTier1())));
-        statutory.add(List.of("NSSF tier II", money(s.nssfTier2())));
-        statutory.add(List.of("SHIF", money(s.shif())));
-        statutory.add(List.of("Affordable housing levy", money(s.housingLevy())));
-        statutory.add(List.of("PAYE", money(s.paye())));
         var more = new ArrayList<Table>();
-        more.add(new Table("Statutory deductions", List.of("Deduction", "Amount"), statutory));
-        if (!deductions.isEmpty()) {
-            more.add(new Table("Other deductions", List.of("Deduction", "Amount"), deductions));
+        if (s.countryCode().equals("KE")) {
+            var statutory = new ArrayList<List<String>>();
+            statutory.add(List.of("NSSF tier I", money(s.nssfTier1())));
+            statutory.add(List.of("NSSF tier II", money(s.nssfTier2())));
+            statutory.add(List.of("SHIF", money(s.shif())));
+            statutory.add(List.of("Affordable housing levy", money(s.housingLevy())));
+            statutory.add(List.of("PAYE", money(s.paye())));
+            more.add(new Table("Statutory deductions", List.of("Deduction", "Amount"), statutory));
+            if (!deductions.isEmpty()) {
+                more.add(new Table("Other deductions", List.of("Deduction", "Amount"), deductions));
+            }
+            more.add(new Table("Tax calculation", List.of("", "Amount"), List.of(
+                    List.of("Taxable earnings", money(s.taxableGross())),
+                    List.of("Less NSSF, SHIF and housing levy", money(s.taxableGross().subtract(s.taxablePay()))),
+                    List.of("Taxable pay", money(s.taxablePay())),
+                    List.of("Tax charged", money(s.taxCharged())),
+                    List.of("Less personal relief", money(s.personalRelief())),
+                    List.of("PAYE", money(s.paye())))));
+            more.add(new Table("Paid by the employer on top of your pay", List.of("Contribution", "Amount"), List.of(
+                    List.of("NSSF (employer)", money(s.employerNssf())),
+                    List.of("Affordable housing levy (employer)", money(s.employerHousing())),
+                    List.of("NITA levy", money(s.nita())))));
+        } else {
+            var amounts = PAYSLIP_JSON.readValue(s.statutory(), GeneralPayCalculator.Amount[].class);
+            var statutory = new ArrayList<List<String>>();
+            var employer = new ArrayList<List<String>>();
+            for (var a : amounts) {
+                if (a.employee().signum() != 0) {
+                    statutory.add(List.of(a.label(), money(a.employee())));
+                }
+                if (a.employer().signum() != 0) {
+                    employer.add(List.of(a.label(), money(a.employer())));
+                }
+            }
+            statutory.add(List.of("Income tax (PAYE)", money(s.paye())));
+            more.add(new Table("Statutory deductions", List.of("Deduction", "Amount"), statutory));
+            if (!deductions.isEmpty()) {
+                more.add(new Table("Other deductions", List.of("Deduction", "Amount"), deductions));
+            }
+            var tax = new ArrayList<List<String>>();
+            tax.add(List.of("Taxable earnings", money(s.taxableGross())));
+            if (s.taxableGross().compareTo(s.taxablePay()) != 0) {
+                tax.add(List.of("Less contributions allowed before tax", money(s.taxableGross().subtract(s.taxablePay()))));
+            }
+            tax.add(List.of("Taxable pay", money(s.taxablePay())));
+            if (s.personalRelief().signum() != 0) {
+                tax.add(List.of("Tax charged", money(s.taxCharged())));
+                tax.add(List.of("Less personal relief", money(s.personalRelief())));
+            }
+            tax.add(List.of("Income tax", money(s.paye())));
+            more.add(new Table("Tax calculation", List.of("", "Amount"), tax));
+            if (!employer.isEmpty()) {
+                more.add(new Table("Paid by the employer on top of your pay", List.of("Contribution", "Amount"),
+                        employer));
+            }
         }
-        more.add(new Table("Tax calculation", List.of("", "Amount"), List.of(
-                List.of("Taxable earnings", money(s.taxableGross())),
-                List.of("Less NSSF, SHIF and housing levy", money(s.taxableGross().subtract(s.taxablePay()))),
-                List.of("Taxable pay", money(s.taxablePay())),
-                List.of("Tax charged", money(s.taxCharged())),
-                List.of("Less personal relief", money(s.personalRelief())),
-                List.of("PAYE", money(s.paye())))));
-        more.add(new Table("Paid by the employer on top of your pay", List.of("Contribution", "Amount"), List.of(
-                List.of("NSSF (employer)", money(s.employerNssf())),
-                List.of("Affordable housing levy (employer)", money(s.employerHousing())),
-                List.of("NITA levy", money(s.nita())))));
         BigDecimal deducted = s.grossPay().subtract(s.netPay());
         var doc = new PrintableDocument(company(entity), "PAYSLIP", r.number() + "/" + s.staffCode(),
                 r.status().equals("DRAFT") ? "DRAFT" : null, "Employee",
@@ -585,6 +621,8 @@ public class DocumentPdfController {
                 "This payslip is confidential.", null, null, List.of(), more);
         return respond(doc, entity, download);
     }
+
+    private static final tools.jackson.databind.ObjectMapper PAYSLIP_JSON = new tools.jackson.databind.ObjectMapper();
 
     private static String certificateTitle(String kind) {
         return switch (kind) {

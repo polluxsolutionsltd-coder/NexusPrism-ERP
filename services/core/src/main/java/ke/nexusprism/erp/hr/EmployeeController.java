@@ -230,8 +230,15 @@ public class EmployeeController {
         if (r.gender() != null && !r.gender().isBlank() && !Set.of("FEMALE", "MALE").contains(r.gender())) {
             throw Hr.unprocessable("Gender is FEMALE or MALE, or left blank");
         }
-        if (r.kraPin() != null && !r.kraPin().isBlank() && !r.kraPin().trim().toUpperCase().matches("^[AP][0-9]{9}[A-Z]$")) {
+        // The KRA PIN format is checked for Kenyan companies; elsewhere this field holds the local tax number.
+        boolean kenya = r.entityId() == null || entities.findById(r.entityId())
+                .map(e -> e.countryCode().equals("KE")).orElse(true);
+        if (kenya && r.kraPin() != null && !r.kraPin().isBlank()
+                && !r.kraPin().trim().toUpperCase().matches("^[AP][0-9]{9}[A-Z]$")) {
             throw Hr.unprocessable("A KRA PIN looks like A123456789Z");
+        }
+        if (r.kraPin() != null && r.kraPin().trim().length() > 30) {
+            throw Hr.unprocessable("The tax number is too long");
         }
         if (r.hireDate() != null && r.endDate() != null && r.endDate().isBefore(r.hireDate())) {
             throw Hr.unprocessable("The leaving date is before the start date");

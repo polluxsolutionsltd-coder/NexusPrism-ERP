@@ -86,10 +86,10 @@ class CountryPacksTest extends ApiTestSupport {
         postJson(token, "/api/v1/sales/invoices", Map.of("entityId", other, "customerId", zaCustomer,
                 "lines", List.of(line("Export survey", "1000", "C"))));
 
-        // eTIMS and payroll are Kenyan for now.
+        // eTIMS is Kenyan; payroll has no Djibouti pack yet.
         send(token, "PUT", "/api/v1/etims/settings", Map.of("entityId", uganda, "mode", "SIMULATOR"), 422);
-        JsonNode payroll = send(token, "POST", "/api/v1/payroll/runs", Map.of("entityId", uganda,
+        JsonNode payroll = send(token, "POST", "/api/v1/payroll/runs", Map.of("entityId", djibouti,
                 "period", "2026-11-01", "payDate", "2026-11-27"), 422);
-        assertThat(payroll.toString()).contains("Uganda");
+        assertThat(payroll.toString()).contains("Djibouti");
     }
 }
