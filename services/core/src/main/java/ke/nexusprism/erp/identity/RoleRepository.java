@@ -14,7 +14,8 @@ public class RoleRepository {
     public static final String VIEWER = "VIEWER";
 
     private static final String SELECT_SQL = """
-            SELECT r.id, r.code, r.name, r.description, r.permissions, r.is_system,
+            SELECT r.id, r.code, r.name, r.description, r.permissions, r.is_system, r.department,
+                   r.reports_to_role_id, (SELECT h.name FROM roles h WHERE h.id = r.reports_to_role_id) AS reports_to_name,
                    (SELECT count(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
                      WHERE ur.role_id = r.id AND u.status = 'ACTIVE') AS users
             FROM roles r
@@ -35,6 +36,15 @@ public class RoleRepository {
                 adminId = id;
             }
         }
+        BuiltInRoles.HIERARCHY.forEach((code, place) -> jdbc.sql("""
+                UPDATE roles r SET department = :dept,
+                       reports_to_role_id = (SELECT h.id FROM roles h WHERE h.code = :head)
+                WHERE r.code = :code
+                """)
+                .param("dept", place.department())
+                .param("head", place.reportsTo())
+                .param("code", code)
+                .update());
         return adminId;
     }
 
@@ -51,6 +61,21 @@ public class RoleRepository {
                 .param("system", system)
                 .query(UUID.class)
                 .single();
+    }
+
+    /** Sets a role's department and the role it reports to (null for a department head). */
+    public void place(UUID id, String department, UUID reportsTo) {
+        jdbc.sql("UPDATE roles SET department = :dept, reports_to_role_id = :head WHERE id = :id")
+                .param("id", id)
+                .param("dept", department)
+                .param("head", reportsTo)
+                .update();
+    }
+
+    /** Roles that report directly to this one. */
+    public int subordinates(UUID id) {
+        return jdbc.sql("SELECT count(*) FROM roles WHERE reports_to_role_id = :id").param("id", id)
+                .query(Integer.class).single();
     }
 
     public void update(UUID id, String name, String description, List<String> permissions) {
@@ -113,11 +138,17 @@ public class RoleRepository {
                 rs.getString("description"),
                 List.of((String[]) rs.getArray("permissions").getArray()),
                 rs.getBoolean("is_system"),
-                rs.getInt("users"));
+                rs.getInt("users"),
+                rs.getString("department"),
+                rs.getObject("reports_to_role_id", UUID.class),
+                rs.getString("reports_to_name"));
     }
 
-    /** {@code users} counts the active people who hold the role. */
+    /**
+     * {@code users} counts the active people who hold the role. {@code reportsToId} is the role
+     * it reports to within its department; null for a department head.
+     */
     public record Role(UUID id, String code, String name, String description, List<String> permissions,
-            boolean system, int users) {
+            boolean system, int users, String department, UUID reportsToId, String reportsToName) {
     }
 }

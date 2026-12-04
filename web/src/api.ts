@@ -33,10 +33,20 @@ export interface LegalEntity {
   logoUpdatedAt: string | null;
 }
 
+/** One of the signed-in person's roles, as shown on their profile. */
+export interface MyRole {
+  code: string;
+  name: string;
+  jobDescription: string | null;
+  department: string | null;
+  reportsTo: string | null;
+}
+
 export interface Me {
   user: UserSummary;
   permissions: string[];
   tenantId: string;
+  roles: MyRole[];
 }
 
 /** Thrown for any non-2xx response; status 401 means the session has expired. */
