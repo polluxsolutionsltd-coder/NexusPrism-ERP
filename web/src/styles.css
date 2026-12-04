@@ -335,3 +335,13 @@ tr.section-row th { text-align: left; background: var(--np-violet-soft); color: 
 tr.total-row td { font-weight: 700; border-top: 2px solid var(--np-border); }
 tr.warn-row td { background: #fff6e5; }
 table.consolidation { width: 100%; }
+
+/* Self-service sign-up */
+main.card.signup { max-width: 640px; }
+main.card.signup h2 { margin: 0.5rem 0 0.25rem; color: var(--np-violet); }
+.signup-link { text-align: center; margin-top: 1rem; }
+.ok-text { color: #127a3a; font-weight: 600; }
+label.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.onboarding ol { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.onboarding li { margin: 0.35rem 0; }
+.onboarding li.done { color: var(--np-muted); text-decoration: line-through; }

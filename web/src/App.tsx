@@ -14,6 +14,7 @@ import { InventoryPage } from './pages/inventory/InventoryPage';
 import { PeoplePage } from './pages/people/PeoplePage';
 import { ServicePage } from './pages/service/ServicePage';
 import { EngineeringPage } from './pages/engineering/EngineeringPage';
+import { Signup, useSignupOpen } from './pages/Signup';
 
 const TOKEN_KEY = 'nexusprism.token';
 const ENTITY_KEY = 'nexusprism.entity';
@@ -43,9 +44,24 @@ export function App() {
     setNotice(reason ?? null);
   }, []);
 
+  const [signingUp, setSigningUp] = useState(() => window.location.hash.startsWith('#/signup'));
+  if (!token && signingUp) {
+    return (
+      <Signup
+        onBack={() => { window.location.hash = ''; setSigningUp(false); }}
+        onSignedIn={(t) => {
+          sessionStorage.setItem(TOKEN_KEY, t);
+          window.location.hash = '#/overview';
+          setSigningUp(false);
+          setToken(t);
+        }}
+      />
+    );
+  }
   if (!token) {
     return (
       <SignIn
+        onSignUp={() => { window.location.hash = '#/signup'; setSigningUp(true); }}
         notice={notice}
         onSignedIn={(t) => {
           setNotice(null);
@@ -68,7 +84,8 @@ function tokenPermissions(token: string): string[] | null {
   }
 }
 
-function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (token: string) => void }) {
+function SignIn({ notice, onSignedIn, onSignUp }: { notice: string | null; onSignedIn: (token: string) => void; onSignUp: () => void }) {
+  const signupOpen = useSignupOpen();
   const [tenant, setTenant] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +128,7 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (to
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      {signupOpen && <p className="signup-link">New to NexusPrism? <button className="link" onClick={onSignUp}>Start a free trial</button></p>}
       <p className="tagline">Pollux Solutions · Millenium Instrumentation</p>
     </main>
   );
