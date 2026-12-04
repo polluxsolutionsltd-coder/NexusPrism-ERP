@@ -52,7 +52,8 @@ public class PlatformBillingController {
     public record PlanRequest(@NotBlank String name, String description,
             @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,
             @NotNull @Min(0) BigDecimal monthlyPrice, @NotNull @Min(0) BigDecimal annualPrice,
-            @Min(1) Integer maxUsers, @Min(1) Integer maxCompanies, boolean active, int sortOrder) {
+            @Min(1) Integer maxUsers, @Min(1) Integer maxCompanies, boolean active, int sortOrder,
+            boolean whiteLabel) {
     }
 
     /** Adds a plan or changes one. A price change applies to invoices issued from now on. */
@@ -63,18 +64,20 @@ public class PlatformBillingController {
         }
         jdbc.sql("""
                 INSERT INTO plans (code, name, description, currency, monthly_price, annual_price, max_users,
-                                   max_companies, active, sort_order)
-                VALUES (:code, :name, :description, :currency, :monthly, :annual, :users, :companies, :active, :sort)
+                                   max_companies, active, sort_order, white_label)
+                VALUES (:code, :name, :description, :currency, :monthly, :annual, :users, :companies, :active, :sort,
+                        :whiteLabel)
                 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
                     currency = EXCLUDED.currency, monthly_price = EXCLUDED.monthly_price,
                     annual_price = EXCLUDED.annual_price, max_users = EXCLUDED.max_users,
-                    max_companies = EXCLUDED.max_companies, active = EXCLUDED.active, sort_order = EXCLUDED.sort_order
+                    max_companies = EXCLUDED.max_companies, active = EXCLUDED.active, sort_order = EXCLUDED.sort_order,
+                    white_label = EXCLUDED.white_label
                 """)
                 .param("code", code).param("name", r.name().trim())
                 .param("description", r.description() == null ? "" : r.description().trim())
                 .param("currency", r.currency().toUpperCase()).param("monthly", r.monthlyPrice())
                 .param("annual", r.annualPrice()).param("users", r.maxUsers()).param("companies", r.maxCompanies())
-                .param("active", r.active()).param("sort", r.sortOrder())
+                .param("active", r.active()).param("sort", r.sortOrder()).param("whiteLabel", r.whiteLabel())
                 .update();
         return subscriptions.plan(code);
     }

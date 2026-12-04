@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/platform/**").permitAll()
                         .requestMatchers("/api/v1/signup", "/api/v1/signup/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/branding/public", "/api/v1/branding/public/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/**", "/actuator/**").authenticated()
                         // Everything else is the web portal's static files.
