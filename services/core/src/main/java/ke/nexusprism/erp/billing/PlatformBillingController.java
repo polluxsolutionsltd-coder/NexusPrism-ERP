@@ -53,10 +53,13 @@ public class PlatformBillingController {
             @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,
             @NotNull @Min(0) BigDecimal monthlyPrice, @NotNull @Min(0) BigDecimal annualPrice,
             @Min(1) Integer maxUsers, @Min(1) Integer maxCompanies, boolean active, int sortOrder,
-            boolean whiteLabel) {
+            Boolean whiteLabel) {
     }
 
-    /** Adds a plan or changes one. A price change applies to invoices issued from now on. */
+    /**
+     * Adds a plan or changes one. A price change applies to invoices issued from now on. Leaving out
+     * whiteLabel keeps the plan's current setting.
+     */
     @PutMapping("/plans/{code}")
     public SubscriptionService.Plan savePlan(@PathVariable String code, @Valid @RequestBody PlanRequest r) {
         if (!code.matches("[A-Z][A-Z0-9_]{1,30}")) {
@@ -66,12 +69,12 @@ public class PlatformBillingController {
                 INSERT INTO plans (code, name, description, currency, monthly_price, annual_price, max_users,
                                    max_companies, active, sort_order, white_label)
                 VALUES (:code, :name, :description, :currency, :monthly, :annual, :users, :companies, :active, :sort,
-                        :whiteLabel)
+                        coalesce(:whiteLabel, false))
                 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
                     currency = EXCLUDED.currency, monthly_price = EXCLUDED.monthly_price,
                     annual_price = EXCLUDED.annual_price, max_users = EXCLUDED.max_users,
                     max_companies = EXCLUDED.max_companies, active = EXCLUDED.active, sort_order = EXCLUDED.sort_order,
-                    white_label = EXCLUDED.white_label
+                    white_label = coalesce(:whiteLabel, plans.white_label)
                 """)
                 .param("code", code).param("name", r.name().trim())
                 .param("description", r.description() == null ? "" : r.description().trim())

@@ -3,6 +3,7 @@ import { api, client } from '../api';
 import { store } from './store';
 import { shrinkPhoto, SignInNeeded, syncAll } from './sync';
 import { Icon, type IconName } from './icons';
+import { applyTheme, logoUrl, PoweredBy, rememberWorkspace, usePublicBranding, type Branding } from '../branding';
 import type { Company, Jobs, Problem, QueuedAction, QueuedPhoto, Session, Site, TicketJob, VisitJob } from './types';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -66,32 +67,63 @@ function useOnline() {
   return online;
 }
 
+const BRAND_KEY = 'nexusprism.field.branding';
+
+/** The workspace's look as last downloaded, so the app keeps it without signal. */
+function cachedBrand(): Branding | null {
+  try {
+    return JSON.parse(localStorage.getItem(BRAND_KEY) ?? 'null') as Branding | null;
+  } catch {
+    return null;
+  }
+}
+
+function keepBrand(b: Branding | null) {
+  if (b) localStorage.setItem(BRAND_KEY, JSON.stringify(b));
+  else localStorage.removeItem(BRAND_KEY);
+  applyTheme(b?.primaryColor);
+  document.title = b?.appName ? `${b.appName} Field` : 'NexusPrism Field';
+}
+
 /** The technician's app: sign in once, then work from the phone's own copy of the jobs. */
 export function FieldApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [needSignIn, setNeedSignIn] = useState<string | null>(null);
+  const [brand, setBrand] = useState<Branding | null>(cachedBrand);
   useEffect(() => { store.session().then((s) => setSession(s ?? null)); }, []);
+  useEffect(() => { if (session) keepBrand(brand); }, [session, brand]);
+  // Pick up branding changes made in the office whenever there is signal.
+  useEffect(() => {
+    if (!session || !navigator.onLine) return;
+    client(session.token).get<Branding>('/api/v1/branding').then(setBrand, () => undefined);
+  }, [session]);
   if (session === undefined) return <p className="f-muted f-pad">Opening…</p>;
   if (!session || needSignIn) {
     return (
       <SignIn
         previous={session ?? null}
         notice={needSignIn}
-        onSignedIn={(s) => { setSession(s); setNeedSignIn(null); }}
+        onSignedIn={(s, b) => { setBrand(b); setSession(s); setNeedSignIn(null); }}
       />
     );
   }
   return (
     <Work
       session={session}
+      brand={brand}
       onSignInNeeded={(why) => setNeedSignIn(why)}
       onSignOut={async () => { await store.clearSession(); setSession(null); }}
     />
   );
 }
 
-function SignIn({ previous, notice, onSignedIn }: { previous: Session | null; notice: string | null; onSignedIn: (s: Session) => void }) {
+function SignIn({ previous, notice, onSignedIn }: {
+  previous: Session | null; notice: string | null; onSignedIn: (s: Session, b: Branding | null) => void;
+}) {
+  const [branding, forget] = usePublicBranding();
   const [tenant, setTenant] = useState(previous?.tenant ?? '');
+  useEffect(() => { if (branding && !tenant) setTenant(branding.slug); }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
+  const branded = branding && (branding.appName || branding.hasLogo) && tenant.trim().toLowerCase() === branding.slug ? branding : null;
   const [email, setEmail] = useState(previous?.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -107,14 +139,16 @@ function SignIn({ previous, notice, onSignedIn }: { previous: Session | null; no
         return;
       }
       const http = client(res.accessToken);
-      const [me, companies] = await Promise.all([
+      const [me, companies, look] = await Promise.all([
         http.get<{ user: { fullName: string } }>('/api/v1/me'),
         http.get<Company[]>('/api/v1/legal-entities'),
+        http.get<Branding>('/api/v1/branding').catch(() => null),
       ]);
+      rememberWorkspace(tenant.trim().toLowerCase());
       await store.saveCompanies(companies.map(({ id, code, name }) => ({ id, code, name })));
       const s: Session = { token: res.accessToken, expiresAt: res.expiresAt, tenant: tenant.trim(), email: email.trim(), name: me.user.fullName };
       await store.saveSession(s);
-      onSignedIn(s);
+      onSignedIn(s, look);
     } catch (err) {
       setError(navigator.onLine ? (err as Error).message : 'You are offline. Signing in needs signal; your saved work stays on this phone.');
     } finally {
@@ -124,18 +158,23 @@ function SignIn({ previous, notice, onSignedIn }: { previous: Session | null; no
   return (
     <main className="f-signin">
       <div className="f-signin-hero">
-        <img src="/logo-mark.png" alt="" className="f-signin-mark" />
-        <h1>NexusPrism Field</h1>
+        {branded?.hasLogo
+          ? <img src={logoUrl(branded)} alt={branded.appName ?? branded.name} className="f-signin-mark f-signin-logo" />
+          : <img src="/logo-mark.png" alt="" className="f-signin-mark" />}
+        <h1>{branded ? `${branded.appName ?? branded.name} Field` : 'NexusPrism Field'}</h1>
         <p>Your jobs, on site, with or without signal.</p>
       </div>
       <form onSubmit={submit} className="f-stack f-signin-card">
         {notice && <p className="f-note"><Icon name="alert" size={18} /> {notice}. Sign in again to send your saved work.</p>}
-        <label>Organisation<input value={tenant} onChange={(e) => setTenant(e.target.value)} autoCapitalize="none" placeholder="Your organisation's workspace address" required /></label>
+        {branded
+          ? <p className="f-muted f-small">Signing in to <strong>{branded.name}</strong>. <button type="button" className="f-link" onClick={() => { forget(); setTenant(''); }}>Not your organisation?</button></p>
+          : <label>Organisation<input value={tenant} onChange={(e) => setTenant(e.target.value)} autoCapitalize="none" placeholder="Your organisation's workspace address" required /></label>}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <p className="f-error">{error}</p>}
         <button type="submit" className="f-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="f-muted f-small f-center">Sign in once with signal. After that the app opens and saves your work without signal, and sends it when you are back in coverage.</p>
+        <PoweredBy branding={branded} />
       </form>
     </main>
   );
@@ -143,7 +182,7 @@ function SignIn({ previous, notice, onSignedIn }: { previous: Session | null; no
 
 interface Local { queue: QueuedAction[]; photos: QueuedPhoto[]; problems: Problem[] }
 
-function Work({ session, onSignInNeeded, onSignOut }: { session: Session; onSignInNeeded: (why: string) => void; onSignOut: () => void }) {
+function Work({ session, brand, onSignInNeeded, onSignOut }: { session: Session; brand: Branding | null; onSignInNeeded: (why: string) => void; onSignOut: () => void }) {
   const online = useOnline();
   const hash = useHash();
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -272,6 +311,11 @@ function Work({ session, onSignInNeeded, onSignOut }: { session: Session; onSign
             </div>
             <span className={`f-signal ${online ? 'on' : 'off'}`}><Icon name={online ? 'wifi' : 'wifiOff'} size={15} />{online ? 'Online' : 'Offline'}</span>
           </div>
+          {(brand?.hasLogo || brand?.appName) && (
+            <div className="f-brand">
+              {brand.hasLogo ? <img src={logoUrl(brand)} alt={brand.appName ?? brand.name} /> : <strong>{brand.appName}</strong>}
+            </div>
+          )}
           <div className="f-stats">
             <a href="#/tickets" className="f-stat"><strong>{jobs?.tickets.length ?? 0}</strong><span>Tickets</span></a>
             <a href="#/tickets" className={`f-stat ${urgent ? 'hot' : ''}`}><strong>{urgent}</strong><span>Urgent</span></a>

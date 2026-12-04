@@ -377,3 +377,31 @@ label.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow
 table.preview td, table.preview th { white-space: nowrap; font-size: 0.85rem; }
 .actions-row { display: flex; gap: 0.75rem; margin: 0.75rem 0; }
 .import-problems h3 { color: var(--np-red); }
+
+/* White-label branding */
+.brand img.brand-logo { height: 48px; max-width: 240px; object-fit: contain; }
+.login-logo.brand-logo { max-height: 140px; width: auto; max-width: 280px; }
+.login-name { text-align: center; color: var(--np-violet); font-size: 1.8rem; margin: 0.5rem 0 1.5rem; }
+.signin-to { margin: 0; text-align: center; }
+.signin-to .link { font-size: 0.85rem; margin-left: 0.25rem; }
+.powered-by { text-align: center; color: var(--np-muted); font-size: 0.8rem; margin: 1.25rem 0 0; }
+.app-foot { padding: 0 0 1rem; }
+.branding-form label { margin-top: 0.75rem; }
+.branding-form { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; align-items: start; }
+.branding-form .wide { grid-column: 1 / -1; }
+.color-row { display: flex; gap: 0.5rem; align-items: center; }
+.color-row input[type=color] { width: 52px; height: 40px; padding: 2px; border-radius: 8px; }
+.color-swatches { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.color-swatches button { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--np-border); }
+.brand-preview { border: 1px solid var(--np-border); border-radius: 12px; overflow: hidden; background: #fff; }
+.brand-preview .bar { height: 5px; }
+.brand-preview .head { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.9rem; }
+.brand-preview .head img { max-height: 36px; max-width: 180px; }
+.brand-preview .head strong { font-size: 1.05rem; letter-spacing: 0.03em; }
+.brand-preview .body { padding: 0 0.9rem 0.9rem; display: flex; gap: 0.5rem; }
+.brand-preview .pill { padding: 0.3rem 0.8rem; border-radius: 8px; color: #fff; font-weight: 600; font-size: 0.85rem; }
+.brand-preview .soft { padding: 0.3rem 0.8rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; }
+.copy-row { display: flex; gap: 0.5rem; align-items: center; }
+.copy-row code { flex: 1; background: var(--np-bg); border: 1px solid var(--np-border); border-radius: 8px; padding: 0.45rem 0.6rem; font-size: 0.85rem; overflow-x: auto; white-space: nowrap; }
+.upload-button { display: inline-block; cursor: pointer; background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); border-radius: 8px; padding: 0.5rem 1rem; font-weight: 600; margin-right: 0.75rem; }
+.upload-button:hover { background: var(--np-violet-soft); }

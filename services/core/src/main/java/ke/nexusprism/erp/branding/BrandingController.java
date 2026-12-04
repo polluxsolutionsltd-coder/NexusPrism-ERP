@@ -94,6 +94,10 @@ public class BrandingController {
     public Branding save(@Valid @RequestBody BrandingRequest r) {
         String name = r.appName() == null || r.appName().isBlank() ? null : r.appName().trim();
         String color = r.primaryColor() == null || r.primaryColor().isBlank() ? null : r.primaryColor().toLowerCase();
+        if (color != null && luminance(color) > 0.45) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "This colour is too light for white text on buttons. Pick a darker one");
+        }
         if (r.hidePoweredBy() && !subscriptions.current().plan().whiteLabel()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Hiding \"Powered by NexusPrism\" needs a plan with white-label, such as Enterprise");
@@ -111,6 +115,17 @@ public class BrandingController {
         details.put("hidePoweredBy", r.hidePoweredBy());
         audit.record(AuthenticatedUser.userId(), "BRANDING_CHANGED", "tenant", TenantContext.require(), details);
         return branding();
+    }
+
+    /** Relative luminance (WCAG), 0 for black to 1 for white. */
+    static double luminance(String hex) {
+        int n = Integer.parseInt(hex.substring(1), 16);
+        double[] c = {(n >> 16) & 255, (n >> 8) & 255, n & 255};
+        for (int i = 0; i < 3; i++) {
+            double s = c[i] / 255;
+            c[i] = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     }
 
     /** The workspace's logo, for the top of every page. The body is the PNG or JPEG file itself. */
