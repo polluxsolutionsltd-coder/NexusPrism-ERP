@@ -2,19 +2,22 @@ import { Tabs } from '../../components/ui';
 import { useSession } from '../../session';
 import { Contracts } from './Contracts';
 import { Assets } from './Assets';
+import { Tickets } from './Tickets';
 
 const TABS: [string, string][] = [
+  ['tickets', 'Helpdesk'],
   ['contracts', 'Service contracts'],
   ['assets', 'Installed base'],
 ];
 
 export function ServicePage({ sub }: { sub?: string }) {
   const { entity } = useSession();
-  const active = TABS.some(([k]) => k === sub) ? sub! : 'contracts';
+  const active = TABS.some(([k]) => k === sub) ? sub! : 'tickets';
   if (!entity) return <p className="muted">No company is available.</p>;
   return (
     <>
       <Tabs tabs={TABS} active={active} onSelect={(k) => (window.location.hash = `#/service/${k}`)} />
+      {active === 'tickets' && <Tickets />}
       {active === 'contracts' && <Contracts />}
       {active === 'assets' && <Assets />}
     </>

@@ -173,3 +173,111 @@ export interface Invoiced {
   periodEnd: string;
   amount: number;
 }
+
+export const TICKET_KINDS: [string, string][] = [
+  ['FAULT', 'Fault'],
+  ['REQUEST', 'Service request'],
+  ['QUESTION', 'Question'],
+  ['CHANGE', 'Change'],
+];
+
+export const TICKET_CHANNELS: [string, string][] = [
+  ['PHONE', 'Phone'],
+  ['EMAIL', 'Email'],
+  ['WHATSAPP', 'WhatsApp'],
+  ['SITE', 'On site'],
+  ['MONITORING', 'Monitoring alert'],
+  ['OTHER', 'Other'],
+];
+
+export const TICKET_STATUSES: [string, string][] = [
+  ['NEW', 'New'],
+  ['IN_PROGRESS', 'In progress'],
+  ['WAITING', 'Waiting on customer'],
+  ['RESOLVED', 'Resolved'],
+  ['CLOSED', 'Closed'],
+  ['CANCELLED', 'Cancelled'],
+];
+
+/** Where each ticket status may move to, as the server allows. */
+export const TICKET_MOVES: Record<string, string[]> = {
+  NEW: ['IN_PROGRESS', 'WAITING', 'RESOLVED', 'CANCELLED'],
+  IN_PROGRESS: ['WAITING', 'RESOLVED', 'CANCELLED'],
+  WAITING: ['IN_PROGRESS', 'RESOLVED', 'CANCELLED'],
+  RESOLVED: ['CLOSED', 'IN_PROGRESS'],
+  CLOSED: ['IN_PROGRESS'],
+  CANCELLED: [],
+};
+
+export interface Ticket {
+  id: string;
+  legalEntityId: string;
+  number: string;
+  customerId: string;
+  customerName: string;
+  assetId: string | null;
+  assetNumber: string | null;
+  assetName: string | null;
+  assetSite: string | null;
+  contractId: string | null;
+  contractNumber: string | null;
+  subject: string;
+  description: string | null;
+  kind: string;
+  priority: string;
+  channel: string;
+  reportedBy: string | null;
+  reporterContact: string | null;
+  status: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  coverage: string;
+  responseHours: number;
+  resolveHours: number;
+  openedAt: string;
+  responseDueAt: string;
+  resolveDueAt: string;
+  firstResponseAt: string | null;
+  waitingSince: string | null;
+  resolvedAt: string | null;
+  closedAt: string | null;
+  resolution: string | null;
+  responseBreached: boolean;
+  resolveBreached: boolean;
+  hoursSpent: number;
+  chargeable: boolean;
+}
+
+export interface TicketUpdate {
+  id: number;
+  note: string | null;
+  hours: number | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  assignedToName: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface TicketDetail {
+  ticket: Ticket;
+  updates: TicketUpdate[];
+}
+
+export interface Assignee {
+  id: string;
+  name: string;
+  jobTitle: string | null;
+}
+
+export interface TicketSummary {
+  open: number;
+  unassigned: number;
+  waiting: number;
+  responseBreached: number;
+  resolveBreached: number;
+  late: number;
+  openByPriority: { key: string; count: number }[];
+  resolvedLast30Days: number;
+  resolvedOnTimePercent: number | null;
+}

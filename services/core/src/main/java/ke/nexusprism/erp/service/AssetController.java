@@ -215,9 +215,10 @@ public class AssetController {
         audit.record(AuthenticatedUser.userId(), "ASSET_DELETED", "service_asset", id, Map.of("number", a.number()));
     }
 
-    /** Overridden as later service records come to point at assets. */
+    /** Whether tickets or other service records point at it. */
     boolean inUseElsewhere(UUID id) {
-        return false;
+        return jdbc.sql("SELECT count(*) > 0 FROM service_tickets WHERE asset_id = :id").param("id", id)
+                .query(Boolean.class).single();
     }
 
     /**
