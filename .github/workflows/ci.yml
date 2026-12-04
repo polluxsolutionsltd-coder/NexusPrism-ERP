@@ -45,6 +45,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash -n infra/deploy/entrypoint.sh
       - run: infra/deploy/test-entrypoint.sh
+      - name: On-premise kit scripts
+        run: for f in deploy/on-premise/*.sh deploy/on-premise/db/*.sh; do bash -n "$f"; done
+      - name: On-premise compose file
+        working-directory: deploy/on-premise
+        run: |
+          cp .env.example .env
+          sed -i 's/^NEXUSPRISM_VERSION=$/NEXUSPRISM_VERSION=1.0.0/; s/^\(POSTGRES_PASSWORD\|DB_OWNER_PASSWORD\|APP_DB_PASSWORD\|JWT_SECRET\|PLATFORM_ADMIN_KEY\)=$/\1=x/' .env
+          docker compose config -q
 
   realtime:
     name: Realtime (Node.js)

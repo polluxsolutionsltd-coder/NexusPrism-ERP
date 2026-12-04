@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import java.util.UUID;
 import ke.nexusprism.erp.security.AuthenticatedUser;
+import ke.nexusprism.erp.web.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +62,10 @@ public class BillingController {
     @PreAuthorize("hasAuthority('billing.manage')")
     @Transactional
     public BillingService.Invoice choose(@Valid @RequestBody ChoosePlan request) {
+        if (subscriptions.current().billingCycle().equals("LICENCE")) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "This installation runs on a licence from Pollux, not a monthly plan. Ask Pollux to renew or extend it.");
+        }
         return billing.request(request.planCode(), request.billingCycle(), AuthenticatedUser.userId());
     }
 

@@ -405,3 +405,7 @@ table.preview td, table.preview th { white-space: nowrap; font-size: 0.85rem; }
 .copy-row code { flex: 1; background: var(--np-bg); border: 1px solid var(--np-border); border-radius: 8px; padding: 0.45rem 0.6rem; font-size: 0.85rem; overflow-x: auto; white-space: nowrap; }
 .upload-button { display: inline-block; cursor: pointer; background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); border-radius: 8px; padding: 0.5rem 1rem; font-weight: 600; margin-right: 0.75rem; }
 .upload-button:hover { background: var(--np-violet-soft); }
+table.details { max-width: 720px; }
+table.details th { text-align: left; width: 45%; font-weight: 600; color: var(--np-muted); background: none; }
+.licence-key { font-family: ui-monospace, monospace; font-size: 0.8rem; word-break: break-all; background: var(--np-bg); border: 1px solid var(--np-border); border-radius: 8px; padding: 0.6rem; max-height: 7.5rem; overflow: auto; }
+textarea.licence-input { font-family: ui-monospace, monospace; font-size: 0.8rem; min-height: 7rem; }

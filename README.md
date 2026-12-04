@@ -89,8 +89,16 @@ All settings have development defaults that **must** be overridden in any shared
 | `JWT_SECRET` | core, realtime | Shared HS256 secret, at least 32 bytes |
 | `JWT_ISSUER` | core, realtime | Token issuer, default `nexusprism-core` |
 | `PLATFORM_ADMIN_KEY` | core | Key for `POST /api/v1/platform/tenants` |
+| `NEXUSPRISM_LICENCE_SIGNING_KEY` | core | Pollux's hosted service only: private key for issuing on-premise licences (see `tools/licence`) |
+| `NEXUSPRISM_LICENCE` / `NEXUSPRISM_LICENCE_FILE` | core | On-premise: a licence key, until one is installed in the operator console |
 | `NEXUSPRISM_SIGNUP_ENABLED` | core | `true` opens self-service sign-up (see docs/phase-5.md, part 7) |
 | `NEXUSPRISM_PAYMENT_INSTRUCTIONS` | core | How customers pay their subscription (M-Pesa paybill, bank account), shown on every invoice |
 | `NEXUSPRISM_DEMO_ENABLED` | core | Create the `pollux-group` demo organisation on start-up |
 | `DEMO_ADMIN_PASSWORD` / `DEMO_VIEWER_PASSWORD` | core | Passwords for the demo users |
 | `DATABASE_URL` / `APP_DB_PASSWORD` | container | Hosted deployments: owner connection string, and the password to give `erp_app` |
+
+## On-premise edition
+
+Customers can run NexusPrism on their own servers under a signed licence key: see
+[deploy/on-premise/README.md](deploy/on-premise/README.md) (install guide), [tools/licence](tools/licence/README.md)
+(issuing keys) and docs/phase-5.md part 11.

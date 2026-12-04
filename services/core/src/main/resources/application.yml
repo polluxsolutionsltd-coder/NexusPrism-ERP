@@ -34,6 +34,15 @@ nexusprism:
     trial-plan: ${NEXUSPRISM_TRIAL_PLAN:BUSINESS}
     # How to pay, shown on every open invoice: bank account, M-Pesa paybill and account number.
     payment-instructions: ${NEXUSPRISM_PAYMENT_INSTRUCTIONS:}
+  deployment:
+    # SAAS: Pollux's hosted service, billed per workspace. ON_PREMISE: a customer's own servers,
+    # governed by a signed licence key from Pollux (the on-premise image sets this itself).
+    mode: ${NEXUSPRISM_DEPLOYMENT_MODE:SAAS}
+    # A licence key, or a file holding one, used until one is installed in the operator console.
+    licence: ${NEXUSPRISM_LICENCE:}
+    licence-file: ${NEXUSPRISM_LICENCE_FILE:}
+    # Pollux's own service only: the private key that signs licences issued from the operator console.
+    signing-key: ${NEXUSPRISM_LICENCE_SIGNING_KEY:}
   demo:
     enabled: ${NEXUSPRISM_DEMO_ENABLED:false}
     admin-password: ${DEMO_ADMIN_PASSWORD:}

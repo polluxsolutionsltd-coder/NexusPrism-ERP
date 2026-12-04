@@ -12,7 +12,9 @@ export function BillingBanner() {
   return (
     <p className={`billing-banner${s.data.readOnly ? ' blocked' : ''}`}>
       {line}{' '}
-      {can('billing.manage')
+      {s.data.billingCycle === 'LICENCE'
+        ? (can('billing.manage') && <a href="#/billing">See the licence</a>)
+        : can('billing.manage')
         ? <a href="#/billing">{s.data.readOnly || s.data.state === 'OVERDUE' ? 'Pay now' : 'Choose a plan'}</a>
         : 'Ask an administrator to choose a plan.'}
     </p>

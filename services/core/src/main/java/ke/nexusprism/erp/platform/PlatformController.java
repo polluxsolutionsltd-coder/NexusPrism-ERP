@@ -31,9 +31,13 @@ public class PlatformController {
     private final TenantProvisioningService provisioning;
     private final JdbcClient jdbc;
 
-    public PlatformController(TenantProvisioningService provisioning, JdbcClient jdbc) {
+    private final ke.nexusprism.erp.licensing.LicenceService licences;
+
+    public PlatformController(TenantProvisioningService provisioning, JdbcClient jdbc,
+            ke.nexusprism.erp.licensing.LicenceService licences) {
         this.provisioning = provisioning;
         this.jdbc = jdbc;
+        this.licences = licences;
     }
 
     public record TenantSummary(UUID id, String slug, String name, String countryCode, String baseCurrency,
@@ -94,6 +98,14 @@ public class PlatformController {
     @PostMapping("/tenants")
     @ResponseStatus(HttpStatus.CREATED)
     public TenantProvisioningService.ProvisionedTenant provision(@Valid @RequestBody ProvisionTenant request) {
+        if (licences.onPremise()) {
+            var licence = licences.status().licence();
+            int allowed = licence == null ? 1 : licence.maxWorkspaces();
+            if (tenants().size() >= allowed) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "This installation's licence allows " + allowed
+                        + (allowed == 1 ? " workspace" : " workspaces") + ". Ask Pollux for a licence with more.");
+            }
+        }
         return provisioning.provision(request);
     }
 

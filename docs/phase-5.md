@@ -409,3 +409,45 @@ API: `GET /api/v1/branding`; `PUT /api/v1/branding` `{appName, primaryColor, hid
 `PUT|DELETE /api/v1/branding/logo`; public `GET /api/v1/branding/public?slug=|host=` and
 `GET /api/v1/branding/public/logo?slug=`; operator `PUT /api/v1/platform/tenants/{id}/domain` `{domain}`.
 Suspended workspaces have no public look (404).
+
+## Part 11: on-premise edition and licence keys
+
+For customers who run NexusPrism on their own servers. The same code runs in two modes:
+
+- **SAAS** (default): Pollux's hosted service, billed per workspace (parts 8 and 9).
+- **ON_PREMISE**: a customer's own servers, governed by a **signed licence key** instead of billing.
+  The on-premise image is built with `EDITION=ON_PREMISE`; its entrypoint passes the mode as a Java
+  system property, so an environment setting cannot switch it back to the hosted mode.
+
+**Licence keys.** `NPLIC1.<payload>.<signature>`: the payload is JSON (customer, edition, users and
+companies per workspace, workspaces, white-label, issue and end dates, grace days, support-until) and the
+signature is Ed25519 by Pollux's private key. The app checks it offline with the public key built into
+it (`licensing/licence-public-key.txt`), so a key cannot be altered or made up. See `tools/licence`.
+
+**What the licence does.** On-premise, every workspace's "subscription" comes from the licence:
+user and company limits, white-label, and state. Everyone sees a reminder 30 days before the end. Past
+the end the grace days run (still working, with a warning); after them, and with no licence or a refused
+one, the installation is **read-only** (the same 402 as an unpaid hosted workspace). No data is deleted.
+The licence also caps the number of workspaces. Sign-up and monthly plans are switched off.
+
+**Where the key comes from.** Installed in the operator console (stored in the database, takes effect at
+once), or `NEXUSPRISM_LICENCE` / `NEXUSPRISM_LICENCE_FILE` until one is installed.
+
+**Issuing.** On Pollux's hosted service, `NEXUSPRISM_LICENCE_SIGNING_KEY` turns on the operator
+console's **Issue licences** tab with a register of every key issued. `tools/licence/LicenceTool.java`
+issues keys offline.
+
+**Install kit** (`deploy/on-premise`): Docker Compose with PostgreSQL 16, the app, and optional HTTPS
+(Caddy, Let's Encrypt); `install.sh` (secrets, image from registry or file, start, health check),
+`backup.sh`, `restore.sh`, `update.sh`, and an install guide for the customer's IT team.
+
+**Releases.** The "Release (on-premise)" GitHub Action (run it with a version, or push a tag `v1.0.0`)
+pushes `ghcr.io/polluxsolutionsltd-coder/nexusprism-erp-onprem:<version>` (private) and makes a GitHub
+release with the image file (for servers without internet), the install kit and checksums. Customers
+pull with a read-only token from Pollux, or load the file.
+
+The operator console also gained **New workspace** (both modes): a workspace with its first company and
+administrator, without the API.
+
+API: `GET /api/v1/licence` (signed in); operator `GET|PUT /api/v1/platform/licence`,
+`POST /api/v1/platform/licence/check`, `GET|POST /api/v1/platform/licences`.

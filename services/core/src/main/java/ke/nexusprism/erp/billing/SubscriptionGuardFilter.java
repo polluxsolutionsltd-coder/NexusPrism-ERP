@@ -14,6 +14,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class SubscriptionGuardFilter extends OncePerRequestFilter {
 
+    private static final String PAY = " You can still see everything, but changes need a paid plan."
+            + " An administrator can choose one under Billing.";
+    private static final String LICENCE = " You can still see everything, but changes need a licence."
+            + " Your IT team can install a new licence key from Pollux in the operator console.";
+
     private final SubscriptionService subscriptions;
 
     public SubscriptionGuardFilter(SubscriptionService subscriptions) {
@@ -37,15 +42,16 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
         if (TenantContext.current().isPresent()) {
             var sub = subscriptions.current();
             if (sub.readOnly()) {
-                String why = switch (sub.state()) {
-                    case "TRIAL_ENDED" -> "Your free trial has ended.";
-                    case "CANCELLED" -> "This workspace's subscription is cancelled.";
-                    default -> "Payment for this workspace is overdue.";
+                String detail = switch (sub.state()) {
+                    case "TRIAL_ENDED" -> "Your free trial has ended." + PAY;
+                    case "CANCELLED" -> "This workspace's subscription is cancelled." + PAY;
+                    case "LICENCE_EXPIRED" -> "This installation's licence has expired." + LICENCE;
+                    case "UNLICENSED" -> "This installation has no valid licence." + LICENCE;
+                    default -> "Payment for this workspace is overdue." + PAY;
                 };
                 response.setStatus(HttpServletResponse.SC_PAYMENT_REQUIRED);
                 response.setContentType("application/problem+json");
-                response.getWriter().write("{\"status\":402,\"title\":\"Payment Required\",\"detail\":\"" + why
-                        + " You can still see everything, but changes need a paid plan. An administrator can choose one under Billing.\"}");
+                response.getWriter().write("{\"status\":402,\"title\":\"Payment Required\",\"detail\":\"" + detail + "\"}");
                 return;
             }
         }

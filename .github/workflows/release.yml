@@ -1,0 +1,97 @@
+name: Release (on-premise)
+
+# Builds the on-premise edition for customers' own servers and publishes it:
+#  - the image to GitHub's container registry (private, like this repository):
+#      ghcr.io/polluxsolutionsltd-coder/nexusprism-erp-onprem:<version>
+#  - a GitHub release with the image as a file (for servers without internet) and the install kit.
+#
+# Run it from the Actions tab ("Run workflow", give a version such as 1.0.0), or push a tag v1.0.0.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, such as 1.0.0'
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  onprem:
+    name: On-premise image and kit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          v="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Version must look like 1.0.0, got '$v'" >&2; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/nexusprism-erp-onprem" >> "$GITHUB_OUTPUT"
+
+      - name: Licence public key is set up
+        run: |
+          if grep -q '^NOT-SET-UP' services/core/src/main/resources/licensing/licence-public-key.txt; then
+            echo "Put Pollux's licence public key in services/core/src/main/resources/licensing/licence-public-key.txt first (see tools/licence/README.md)." >&2
+            exit 1
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          load: false
+          build-args: |
+            EDITION=ON_PREMISE
+            VERSION=${{ steps.v.outputs.version }}
+          tags: |
+            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.image }}:latest
+
+      - name: Image file and install kit
+        env:
+          IMAGE: ${{ steps.v.outputs.image }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          docker pull "$IMAGE:$VERSION"
+          docker save "$IMAGE:$VERSION" | gzip > "nexusprism-erp-onprem-$VERSION.tar.gz"
+          mkdir -p kit && cp -r deploy/on-premise "kit/nexusprism-$VERSION"
+          sed -i "s|^NEXUSPRISM_VERSION=.*|NEXUSPRISM_VERSION=$VERSION|" "kit/nexusprism-$VERSION/.env.example"
+          (cd kit && zip -qr "../nexusprism-onprem-kit-$VERSION.zip" "nexusprism-$VERSION")
+          sha256sum "nexusprism-erp-onprem-$VERSION.tar.gz" "nexusprism-onprem-kit-$VERSION.zip" > "SHA256SUMS-$VERSION.txt"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          files=("nexusprism-erp-onprem-$VERSION.tar.gz" "nexusprism-onprem-kit-$VERSION.zip" "SHA256SUMS-$VERSION.txt")
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "${files[@]}" --clobber
+          else
+            gh release create "v$VERSION" "${files[@]}" --target "$GITHUB_SHA" --title "NexusPrism ERP $VERSION" \
+              --notes "On-premise edition $VERSION. Install kit, image file (for servers without internet) and checksums. Image: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/nexusprism-erp-onprem:$VERSION"
+          fi
