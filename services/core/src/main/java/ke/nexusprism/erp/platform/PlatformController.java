@@ -8,7 +8,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import ke.nexusprism.erp.web.ApiException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,9 +28,42 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlatformController {
 
     private final TenantProvisioningService provisioning;
+    private final JdbcClient jdbc;
 
-    public PlatformController(TenantProvisioningService provisioning) {
+    public PlatformController(TenantProvisioningService provisioning, JdbcClient jdbc) {
         this.provisioning = provisioning;
+        this.jdbc = jdbc;
+    }
+
+    public record TenantSummary(UUID id, String slug, String name, String countryCode, String baseCurrency,
+            String status, String signupSource, String contactEmail, OffsetDateTime trialEndsAt,
+            OffsetDateTime createdAt, long users, long companies, OffsetDateTime lastSignIn) {
+    }
+
+    /** Every workspace, newest first, with where it came from and how much it is used. */
+    @GetMapping("/tenants")
+    public List<TenantSummary> tenants() {
+        return jdbc.sql("SELECT * FROM platform_tenant_summaries()").query(TenantSummary.class).list();
+    }
+
+    /** Suspends a workspace: nobody can sign in to it until it is reactivated. */
+    @PostMapping("/tenants/{id}/suspend")
+    public TenantSummary suspend(@PathVariable UUID id) {
+        return setStatus(id, "SUSPENDED");
+    }
+
+    @PostMapping("/tenants/{id}/activate")
+    public TenantSummary activate(@PathVariable UUID id) {
+        return setStatus(id, "ACTIVE");
+    }
+
+    private TenantSummary setStatus(UUID id, String status) {
+        Boolean done = jdbc.sql("SELECT platform_set_tenant_status(:id, :status)")
+                .param("id", id).param("status", status).query(Boolean.class).optional().orElse(null);
+        if (!Boolean.TRUE.equals(done)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Workspace not found");
+        }
+        return tenants().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow();
     }
 
     @PostMapping("/tenants")

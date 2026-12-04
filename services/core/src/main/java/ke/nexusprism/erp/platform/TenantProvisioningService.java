@@ -40,6 +40,14 @@ public class TenantProvisioningService {
     }
 
     public ProvisionedTenant provision(PlatformController.ProvisionTenant request) {
+        return provision(request, null);
+    }
+
+    /**
+     * Provisions a tenant; with {@code trialDays}, as a firm's own sign-up: marked as such, with
+     * the admin as contact and a trial ending that many days from now.
+     */
+    public ProvisionedTenant provision(PlatformController.ProvisionTenant request, Integer trialDays) {
         UUID tenantId = UUID.randomUUID();
         return TenantContext.callAs(tenantId, () -> tx.execute(status -> {
             jdbc.sql("""
@@ -53,6 +61,17 @@ public class TenantProvisioningService {
                     .param("country", request.countryCode().toUpperCase())
                     .param("fyStart", request.fiscalYearStartMonth())
                     .update();
+            if (trialDays != null) {
+                jdbc.sql("""
+                        UPDATE tenants SET signup_source = 'SELF', contact_email = :email,
+                               trial_ends_at = now() + make_interval(days => :days)
+                        WHERE id = :id
+                        """)
+                        .param("id", tenantId)
+                        .param("email", request.admin().email().toLowerCase())
+                        .param("days", trialDays)
+                        .update();
+            }
 
             jdbc.sql("SELECT seed_default_business_lines(:tenant)").param("tenant", tenantId)
                     .query((rs, n) -> 1).single();
@@ -69,7 +88,7 @@ public class TenantProvisioningService {
                     passwordEncoder.encode(request.admin().password()));
             users.assignRoles(adminId, List.of(adminRoleId));
 
-            audit.record(null, "TENANT_PROVISIONED", "tenant", tenantId,
+            audit.record(null, trialDays != null ? "TENANT_SIGNED_UP" : "TENANT_PROVISIONED", "tenant", tenantId,
                     Map.of("slug", request.slug(), "adminEmail", request.admin().email().toLowerCase()));
             return new ProvisionedTenant(tenantId, request.slug(), entity.id(), adminId);
         }));

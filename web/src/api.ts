@@ -119,6 +119,9 @@ export type Client = ReturnType<typeof client>;
 export const api = {
   login: (tenant: string, email: string, password: string) =>
     request<LoginResponse>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ tenant, email, password }) }),
+  /** Requests that need no sign-in, such as creating a workspace. */
+  get: <T>(path: string) => request<T>(path),
+  post: <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
 };
 
 /** Builds a query string, leaving out empty values. */

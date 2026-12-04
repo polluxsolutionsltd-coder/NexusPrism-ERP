@@ -20,6 +20,7 @@ export function Overview() {
   const companies = can('entities.manage') || can('accounting.read');
   return (
     <>
+      {can('entities.manage') && <GettingStarted />}
       <MyProfile />
       {companies && <section>
         <h2>Companies</h2>
@@ -99,5 +100,40 @@ function NewCompany({ onClose }: { onClose: () => void }) {
         <ErrorText error={error} />
       </form>
     </Panel>
+  );
+}
+
+interface Onboarding {
+  signupSource: string;
+  trialEndsAt: string | null;
+  steps: { key: string; label: string; hint: string; link: string; done: boolean }[];
+  complete: boolean;
+}
+
+/** The first steps in a new workspace, until they are done or the checklist is hidden. */
+function GettingStarted() {
+  const { api } = useSession();
+  const d = useLoad(() => api.get<Onboarding>('/api/v1/onboarding'), []);
+  const [hidden, setHidden] = useState(() => localStorage.getItem('nexusprism.onboarding.hidden') === '1');
+  if (!d.data || hidden) return null;
+  const o = d.data;
+  const daysLeft = o.trialEndsAt ? Math.ceil((new Date(o.trialEndsAt).getTime() - Date.now()) / 86400000) : null;
+  if (o.complete && daysLeft === null) return null;
+  const done = o.steps.filter((s) => s.done).length;
+  return (
+    <section className="panel onboarding">
+      <div className="panel-head">
+        <h3>Getting started · {done} of {o.steps.length} done</h3>
+        <button className="link" onClick={() => { localStorage.setItem('nexusprism.onboarding.hidden', '1'); setHidden(true); }}>Hide</button>
+      </div>
+      {daysLeft !== null && <p className="inline-note">{daysLeft > 0 ? `Your free trial has ${daysLeft} day${daysLeft === 1 ? '' : 's'} left.` : 'Your free trial has ended.'}</p>}
+      <ol>
+        {o.steps.map((s) => (
+          <li key={s.key} className={s.done ? 'done' : undefined}>
+            {s.done ? s.label : <a href={s.link}>{s.label}</a>} <span className="muted small">{s.hint}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

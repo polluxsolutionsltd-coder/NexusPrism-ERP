@@ -10,7 +10,7 @@ the first tenant, with one legal entity each.
 > project delivery and billing, cabling and data centre builds, HR and payroll. Phase 4
 > (after-sales, including the offline field app for technicians) is delivered. Phase 5 is under
 > way: engineering (BOMs, change orders, firmware), device health and usage billing from the
-> product platforms, IFRS 15 revenue recognition, group consolidation, sales tax packs for six more countries and payroll for Uganda, Tanzania, Rwanda and Ethiopia are in. See [docs/architecture.md](docs/architecture.md),
+> product platforms, IFRS 15 revenue recognition, group consolidation, sales tax packs for six more countries and payroll for Uganda, Tanzania, Rwanda and Ethiopia are in, and firms can sign up for a free trial themselves. See [docs/architecture.md](docs/architecture.md),
 > [docs/phase-1.md](docs/phase-1.md), [docs/phase-2.md](docs/phase-2.md),
 > [docs/phase-3.md](docs/phase-3.md), [docs/phase-4.md](docs/phase-4.md) and [docs/phase-5.md](docs/phase-5.md).
 
@@ -89,6 +89,7 @@ All settings have development defaults that **must** be overridden in any shared
 | `JWT_SECRET` | core, realtime | Shared HS256 secret, at least 32 bytes |
 | `JWT_ISSUER` | core, realtime | Token issuer, default `nexusprism-core` |
 | `PLATFORM_ADMIN_KEY` | core | Key for `POST /api/v1/platform/tenants` |
+| `NEXUSPRISM_SIGNUP_ENABLED` | core | `true` opens self-service sign-up (see docs/phase-5.md, part 7) |
 | `NEXUSPRISM_DEMO_ENABLED` | core | Create the `pollux-group` demo organisation on start-up |
 | `DEMO_ADMIN_PASSWORD` / `DEMO_VIEWER_PASSWORD` | core | Passwords for the demo users |
 | `DATABASE_URL` / `APP_DB_PASSWORD` | container | Hosted deployments: owner connection string, and the password to give `erp_app` |

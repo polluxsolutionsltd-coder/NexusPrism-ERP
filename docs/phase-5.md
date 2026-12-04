@@ -267,3 +267,35 @@ public-sector PSSSF; non-resident rates; and direct filing with the authorities.
 API: `GET`/`POST /api/v1/payroll/country-rates?country=UG`. Payslips carry `countryCode`,
 `statutory` (each contribution's base, employee and employer amounts),
 `statutoryEmployee` and `statutoryEmployer`. Database: `V33__payroll_country_packs.sql`.
+
+## Part 7: selling to other firms, self-service sign-up
+
+A firm can now create its own workspace from the sign-in page ("Start a free trial"). Sign-up is **off by
+default**; turn it on with `NEXUSPRISM_SIGNUP_ENABLED=true`. While it is off, every `/api/v1/signup` endpoint
+answers 404 and the link is not shown.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NEXUSPRISM_SIGNUP_ENABLED` | `false` | Open self-service sign-up |
+| `NEXUSPRISM_TRIAL_DAYS` | `30` | Length of the free trial |
+| `NEXUSPRISM_SIGNUP_RATE` | `5` | Sign-ups allowed per IP address per hour |
+
+What a sign-up creates: a tenant (marked `SELF`, with the contact email and `trial_ends_at`), its first company
+with the chosen country pack and currency, the standard chart of accounts and roles, and the person as group
+administrator. The person is signed straight in.
+
+Guards, since there is no email verification yet: a per-IP rate limit (429), a hidden honeypot field, reserved
+workspace addresses (`admin`, `api`, `www` and similar), a 12-character password with more than letters, a
+required terms box, and the operator's ability to suspend.
+
+After sign-up, the Overview shows a **Getting started** checklist (company profile, colleagues, opening balances,
+customers, items, first invoice) and the days left in the trial, for people who can manage companies
+(`GET /api/v1/onboarding`).
+
+Operators, with the `X-Platform-Admin-Key` header:
+
+- `GET /api/v1/platform/tenants` lists every workspace with its source, trial end, users, companies and last sign-in.
+- `POST /api/v1/platform/tenants/{id}/suspend` and `/activate`. A suspended workspace cannot sign in; a token
+  already issued keeps working until it expires (8 hours).
+
+Nothing happens yet when a trial ends; plans and billing come in the next part.
