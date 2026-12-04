@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { api, ApiError, client, type LegalEntity, type Me } from './api';
 import { useRoute } from './hooks';
 import { SessionContext, type Session } from './session';
+import { viewOnly, type ModuleInfo } from './permissions';
 import { Overview } from './pages/Overview';
 import { AccountingPage } from './pages/accounting/AccountingPage';
 import { SalesPage } from './pages/sales/SalesPage';
@@ -116,6 +117,7 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (to
 function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: string) => void }) {
   const http = useMemo(() => client(token), [token]);
   const [me, setMe] = useState<Me | null>(null);
+  const [catalog, setCatalog] = useState<ModuleInfo[]>([]);
   const [entities, setEntities] = useState<LegalEntity[]>([]);
   const [entityId, setEntityId] = useState<string | null>(() => localStorage.getItem(ENTITY_KEY));
   const [entitiesVersion, setEntitiesVersion] = useState(0);
@@ -135,6 +137,7 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
           return;
         }
         setMe(profile);
+        setCatalog(await http.get<ModuleInfo[]>('/api/v1/permissions'));
         if (profile.permissions.includes('entities.read')) {
           setEntities(await http.get<LegalEntity[]>('/api/v1/legal-entities'));
         }
@@ -164,10 +167,12 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
     entities,
     entity,
     can,
+    catalog,
     refreshEntities: () => setEntitiesVersion((v) => v + 1),
   };
   const visible = SECTIONS.filter((s) => !s.permission || can(s.permission));
   const section = visible.find((s) => s.key === route[0]) ?? visible[0];
+  const readOnly = (key: string) => viewOnly(catalog, key, me.permissions);
 
   return (
     <SessionContext.Provider value={session}>
@@ -206,12 +211,18 @@ function Shell({ token, onSignOut }: { token: string; onSignOut: (reason?: strin
         </header>
         <nav className="mainnav">
           {visible.map((s) => (
-            <a key={s.key} href={`#/${s.key}`} className={s === section ? 'active' : ''}>
+            <a key={s.key} href={`#/${s.key}`} className={s === section ? 'active' : ''} title={readOnly(s.key) ? 'View only: you can look but not change anything here' : undefined}>
               {s.label}
+              {readOnly(s.key) && <span className="nav-viewonly">view only</span>}
             </a>
           ))}
         </nav>
         <main className="content" key={`${section.key}-${entity?.id ?? ''}`}>
+          {readOnly(section.key) && (
+            <p className="viewonly-banner">
+              <strong>View only.</strong> You can look at {section.label} but not change anything here{section.key === 'projects' && can('timesheets.record') ? ', apart from booking your own hours' : ''}. If you need to, ask an administrator to change your role.
+            </p>
+          )}
           {section.render(route[1])}
         </main>
       </div>

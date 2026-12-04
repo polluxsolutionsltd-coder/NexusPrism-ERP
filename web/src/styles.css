@@ -267,3 +267,37 @@ table.compact input { width: 6rem; }
 fieldset.roles { border: 0; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 fieldset.roles legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.85rem; color: var(--np-muted); }
 .grid-form > .error { grid-column: 1 / -1; }
+
+/* Roles and permissions */
+.nav-viewonly { margin-left: 0.35rem; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #0679a0; background: #e5f8fd; border-radius: 999px; padding: 0.05rem 0.4rem; vertical-align: middle; }
+.viewonly-banner { background: #e5f8fd; color: #054f69; border: 1px solid #b9ecf8; border-radius: 8px; padding: 0.55rem 0.8rem; margin: 0 0 1rem; font-size: 0.9rem; }
+.access-matrix { border-collapse: separate; border-spacing: 0; width: 100%; }
+.access-matrix th, .access-matrix td { text-align: center; white-space: nowrap; }
+.access-matrix th:first-child, .access-matrix td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
+.access-matrix thead th { vertical-align: bottom; }
+.access-matrix thead th button.link { font-weight: 600; white-space: normal; max-width: 9rem; }
+.access { display: inline-block; min-width: 5.6rem; padding: 0.15rem 0.45rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+.access-none { background: #f4f2f8; color: #a29db5; }
+.access-view { background: #e5f8fd; color: #0679a0; }
+.access-some-edit { background: #fff4e0; color: #9a5b00; }
+.access-edit { background: #e8f7ec; color: #1b7a3a; }
+.access-full { background: var(--np-violet-soft); color: var(--np-violet); }
+.access-legend { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 0.5rem 0 0.75rem; font-size: 0.82rem; color: var(--np-muted); }
+.perm-module { border: 1px solid var(--np-border); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 0.6rem; }
+.perm-module h4 { margin: 0 0 0.35rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.perm-row { display: grid; grid-template-columns: auto 5.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.2rem 0; }
+.perm-row input { margin-top: 0.2rem; }
+.perm-row .level { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; border-radius: 4px; padding: 0.1rem 0.35rem; text-align: center; }
+.level-VIEW { background: #e5f8fd; color: #0679a0; }
+.level-EDIT { background: #e8f7ec; color: #1b7a3a; }
+.level-APPROVE { background: #fff4e0; color: #9a5b00; }
+.perm-row small { display: block; color: var(--np-muted); }
+.role-pick { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--np-border); }
+.role-pick small { grid-column: 2; color: var(--np-muted); }
+.access-summary { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; margin-top: 0.5rem; }
+.access-summary span.mod { font-size: 0.85rem; }
+.change-list { margin: 0.25rem 0; padding-left: 1.1rem; }
+.change-list del { color: var(--np-red); }
+.change-list ins { color: #1b7a3a; text-decoration: none; font-weight: 600; }
+.access-self { background: #f0eef5; color: var(--np-muted); }
+.access-request { background: #e5f8fd; color: #054f69; outline: 1px dashed #7fd3ea; }

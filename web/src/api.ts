@@ -53,9 +53,10 @@ async function send(path: string, init: RequestInit, token?: string): Promise<Re
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
     const problem = await res.json().catch(() => null);
-    const detail =
-      problem?.detail ??
-      (res.status === 403 ? 'You do not have permission for this. Sign out and in again if your role changed.' : null);
+    const generic = !problem?.detail || /^access (is )?denied\.?$/i.test(problem.detail);
+    const detail = res.status === 403 && generic
+      ? 'Your role does not allow this. Ask an administrator if you need it; a change of role applies when you next sign in.'
+      : problem?.detail ?? null;
     throw new ApiError(res.status, detail ?? `Request failed (${res.status})`);
   }
   return res;

@@ -16,6 +16,8 @@ public final class Permissions {
     public static final String ENTITIES_READ = "entities.read";
     public static final String ENTITIES_MANAGE = "entities.manage";
     public static final String ROLES_READ = "roles.read";
+    /** Create roles and change what each role may do. */
+    public static final String ROLES_MANAGE = "roles.manage";
     public static final String AUDIT_READ = "audit.read";
 
     /** View the chart of accounts, journals and financial reports. */
@@ -67,8 +69,10 @@ public final class Permissions {
 
     /** See employee records, leave and certifications (not pay). */
     public static final String HR_READ = "hr.read";
-    /** Maintain employee records, leave types, holidays, balances and certifications. */
+    /** Maintain employee records, leave types, holidays, balances and certifications; approve change requests. */
     public static final String HR_MANAGE = "hr.manage";
+    /** Ask HR to change an employee record. The change is made only when HR approves it. */
+    public static final String HR_REQUEST = "hr.request";
     /** Approve or reject other people's leave requests. */
     public static final String LEAVE_APPROVE = "leave.approve";
 
@@ -85,14 +89,14 @@ public final class Permissions {
     public static final String SERVICE_MANAGE = "service.manage";
 
     public static final List<String> ALL = List.of(
-            USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, AUDIT_READ,
+            USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, ROLES_MANAGE, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
             COMMISSIONS_READ, COMMISSIONS_MANAGE,
             PROJECTS_READ, PROJECTS_MANAGE, PROJECTS_APPROVE, TIMESHEETS_RECORD,
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
-            HR_READ, HR_MANAGE, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
+            HR_READ, HR_MANAGE, HR_REQUEST, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
             SERVICE_READ, SERVICE_MANAGE,
             ETIMS_MANAGE);
 

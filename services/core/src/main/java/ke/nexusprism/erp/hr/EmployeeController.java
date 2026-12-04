@@ -162,6 +162,14 @@ public class EmployeeController {
     @Transactional
     public EmployeeDetail update(@PathVariable UUID id, @Valid @RequestBody EmployeeRequest r) {
         Employee current = find(id);
+        apply(current, r);
+        audit.record(AuthenticatedUser.userId(), "EMPLOYEE_UPDATED", "staff", id, Map.of("code", current.code()));
+        return detail(find(id), LocalDate.now().getYear());
+    }
+
+    /** Checks and saves a changed record; used for HR's own edits and for change requests HR approves. */
+    void apply(Employee current, EmployeeRequest r) {
+        UUID id = current.id();
         if (!current.legalEntityId().equals(r.entityId())) {
             throw Hr.unprocessable("An employee cannot be moved to another company");
         }
@@ -175,7 +183,6 @@ public class EmployeeController {
             audit.record(AuthenticatedUser.userId(), "EMPLOYEE_LEFT", "staff", id,
                     Map.of("endDate", r.endDate().toString(), "reason", String.valueOf(r.endReason())));
         }
-        return detail(find(id), LocalDate.now().getYear());
     }
 
     private void write(UUID id, EmployeeRequest r) {
@@ -213,7 +220,7 @@ public class EmployeeController {
                 .update();
     }
 
-    private void validate(EmployeeRequest r, UUID self) {
+    void validate(EmployeeRequest r, UUID self) {
         if (!code(r).matches("^[A-Z0-9][A-Z0-9_.-]{0,19}$")) {
             throw Hr.unprocessable("Use up to 20 letters, digits, dots, dashes or underscores for the staff number");
         }

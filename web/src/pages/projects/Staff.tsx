@@ -12,6 +12,8 @@ const blank = { code: '', name: '', jobTitle: '', costRate: '', chargeRate: '', 
 export function StaffList() {
   const { api, entity, can } = useSession();
   const manage = can('projects.manage');
+  // Who someone is and whether they still work here is HR's; projects set the rates.
+  const hrFields = can('hr.manage');
   const list = useLoad(() => api.get<Staff[]>(`/api/v1/projects/staff?entityId=${entity!.id}`), [entity!.id]);
   const users = useLoad(() => (manage ? api.get<{ id: string; fullName: string; email: string }[]>('/api/v1/projects/staff/users') : undefined), [manage]);
   const [editing, setEditing] = useState<Staff | 'new' | null>(null);
@@ -50,18 +52,19 @@ export function StaffList() {
       {editing && (
         <Panel title={editing === 'new' ? 'New person' : `Edit ${f.name}`} onClose={() => setEditing(null)}>
           <form onSubmit={submit} className="grid-form">
+            {editing !== 'new' && !hrFields && <p className="inline-note full">You can change the rates. Name, job title, sign-in and status are part of the employee record, which HR keeps: ask HR from People &gt; Employees.</p>}
             <label>Code<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} disabled={editing !== 'new'} required placeholder="e.g. JMWANGI" /></label>
-            <label className="wide">Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
-            <label>Job title<input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} placeholder="Cabling technician" /></label>
+            <label className="wide">Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} disabled={editing !== 'new' && !hrFields} required /></label>
+            <label>Job title<input value={f.jobTitle} onChange={(e) => setF({ ...f, jobTitle: e.target.value })} disabled={editing !== 'new' && !hrFields} placeholder="Cabling technician" /></label>
             <label>Cost per hour<AmountInput value={f.costRate} onChange={(e) => setF({ ...f, costRate: e.target.value })} required /></label>
             <label>Charge per hour<AmountInput value={f.chargeRate} onChange={(e) => setF({ ...f, chargeRate: e.target.value })} /></label>
             <label className="wide">Sign-in
-              <select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+              <select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} disabled={editing !== 'new' && !hrFields}>
                 <option value="">None</option>
                 {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.email})</option>)}
               </select>
             </label>
-            {editing !== 'new' && <label className="check"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Active</label>}
+            {editing !== 'new' && <label className="check"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} disabled={!hrFields} />Active</label>}
             <ErrorText error={error} />
             <div className="form-actions"><button type="submit">Save</button></div>
           </form>

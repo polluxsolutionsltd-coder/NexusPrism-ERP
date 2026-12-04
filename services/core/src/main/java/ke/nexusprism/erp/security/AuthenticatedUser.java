@@ -22,6 +22,17 @@ public final class AuthenticatedUser {
         return UUID.fromString(jwt().getSubject());
     }
 
+    /** The permissions the signed-in user's token carries. */
+    public static java.util.Set<String> permissions() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return java.util.Set.of();
+        }
+        return authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     public static UUID userIdOrNull() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {

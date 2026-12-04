@@ -9,6 +9,7 @@ import { LeaveSettings } from './LeaveSettings';
 import { PayrollRuns } from './PayrollRuns';
 import { PayTerms } from './PayTerms';
 import { PayrollRates } from './PayrollRates';
+import { ChangeRequests } from './ChangeRequests';
 
 /** Employees, leave and certifications. Everyone sees their own leave; HR sees the rest. */
 export function PeoplePage({ sub }: { sub?: string }) {
@@ -17,6 +18,7 @@ export function PeoplePage({ sub }: { sub?: string }) {
   const tabs: [string, string][] = [['me', 'My leave and pay']];
   if (can('hr.read')) tabs.push(['employees', 'Employees']);
   if (can('hr.read') || can('leave.approve')) tabs.push(['leave', 'Leave requests']);
+  if (can('hr.manage') || can('hr.request')) tabs.push(['changes', can('hr.manage') ? 'Change requests' : 'My change requests']);
   if (can('hr.read')) tabs.push(['certifications', 'Certifications']);
   if (can('hr.read')) tabs.push(['settings', 'Leave types and holidays']);
   if (can('payroll.read')) tabs.push(['payroll', 'Payroll'], ['pay', 'Pay'], ['rates', 'Statutory rates']);
@@ -28,6 +30,7 @@ export function PeoplePage({ sub }: { sub?: string }) {
       {active === 'me' && <MyLeave />}
       {active === 'employees' && <Employees key={route[2] ?? 'list'} id={route[2]} />}
       {active === 'leave' && <LeaveRequests />}
+      {active === 'changes' && <ChangeRequests />}
       {active === 'certifications' && <Certifications />}
       {active === 'settings' && <LeaveSettings />}
       {active === 'payroll' && <PayrollRuns />}

@@ -4,6 +4,7 @@ import { StatusTag } from '../components/ui';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { CompanyProfile } from './CompanyProfile';
 import { Users } from './Users';
+import { MyAccess, RolesAndPermissions } from './Roles';
 
 export function Overview() {
   const { entities, can } = useSession();
@@ -33,6 +34,8 @@ export function Overview() {
       </section>
 
       {can('users.read') && <Users />}
+      {can('roles.read') && <RolesAndPermissions />}
+      <MyAccess />
     </>
   );
 }
