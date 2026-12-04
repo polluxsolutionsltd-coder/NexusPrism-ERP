@@ -8,7 +8,8 @@ import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../c
 import { BusinessLineFilter, BusinessLineSelect } from '../../components/pickers';
 import { useAccountingLookups } from '../accounting/lookups';
 import type { QuotationHeader } from '../sales/types';
-import { Attachments } from '../../components/Attachments';
+import { Attachments, PendingFiles, pendingTooBig, uploadPending, type PendingFile } from '../../components/Attachments';
+import { NewCustomerPanel } from '../../components/NewCustomer';
 import { CustomerSelect, History, StageSteps, nulls, useCustomers } from './shared';
 import {
   TENDER_REASONS, TENDER_RESULTS, TENDER_STAGES, label,
@@ -178,7 +179,9 @@ export function NoteBox({ onAdd }: { onAdd: (note: string) => Promise<void> }) {
 }
 
 function TenderForm({ tender, onClose, onSaved }: { tender?: Tender; onClose: () => void; onSaved: (t: TenderDetail) => void }) {
-  const { api, entity } = useSession();
+  const { api, entity, can } = useSession();
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const { businessLines } = useAccountingLookups();
   const customers = useCustomers();
   const quotations = useLoad(() => api.get<QuotationHeader[]>(`/api/v1/sales/quotations?entityId=${entity!.id}`), [entity!.id]);
@@ -213,6 +216,10 @@ function TenderForm({ tender, onClose, onSaved }: { tender?: Tender; onClose: ()
       const saved = tender
         ? await api.put<TenderDetail>(`/api/v1/tenders/${tender.id}`, body)
         : await api.post<TenderDetail>('/api/v1/tenders', body);
+      if (!tender && files.length) {
+        const problem = await uploadPending(api, 'TENDER', saved.tender.id, files, saved.tender.stage);
+        if (problem) alert(problem);
+      }
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -227,7 +234,8 @@ function TenderForm({ tender, onClose, onSaved }: { tender?: Tender; onClose: ()
         <div className="grid-form">
           <label className="full">Title<input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Supply and installation of structured cabling at Mombasa port" required /></label>
           <label>Buyer (customer)
-            <CustomerSelect customers={customers.data ?? []} value={f.customerId} onChange={(id) => set({ customerId: id })} emptyLabel="Not a customer yet" />
+            <CustomerSelect customers={customers.data ?? []} value={f.customerId} onChange={(id) => set({ customerId: id })} emptyLabel="Not a customer yet"
+              onAddNew={can('sales.manage') ? () => setAddingCustomer(true) : undefined} />
           </label>
           {!f.customerId && <label className="wide">Procuring entity<input value={f.buyerName} onChange={(e) => set({ buyerName: e.target.value })} placeholder="e.g. Kenya Ports Authority" required /></label>}
           <label>Buyer's tender no.<input value={f.tenderRef} onChange={(e) => set({ tenderRef: e.target.value })} /></label>
@@ -256,16 +264,26 @@ function TenderForm({ tender, onClose, onSaved }: { tender?: Tender; onClose: ()
           </label>
           <label className="full">Scope<textarea rows={2} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
           {!tender && <label className="full">Note<input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Where you saw it, who is following it up" /></label>}
+          {!tender && (
+            <PendingFiles files={files} onChange={setFiles} defaultKind="SPECIFICATION" label="Tender documents (optional)"
+              hint="The tender document, addenda, bid security and other files you already have." />
+          )}
         </div>
+        {addingCustomer && (
+          <NewCustomerPanel initialName={f.buyerName} onClose={() => setAddingCustomer(false)}
+            onCreated={(c) => { setAddingCustomer(false); customers.reload(); set({ customerId: c.id }); }} />
+        )}
         <ErrorText error={error} />
-        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save tender'}</button></div>
+        <div className="form-actions"><button type="submit" disabled={busy || addingCustomer || pendingTooBig(files)}>{busy ? 'Saving…' : 'Save tender'}</button></div>
       </form>
     </Panel>
   );
 }
 
 function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () => void; onSaved: () => void }) {
-  const { api } = useSession();
+  const { api, can } = useSession();
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const customers = useCustomers();
   const [f, setF] = useState({
     status: 'WON', reason: '', notes: '', date: today(), winningBidder: '', winningAmount: '',
@@ -286,6 +304,11 @@ function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () 
         winningBidder: f.winningBidder, winningAmount: f.winningAmount, customerId: won ? f.customerId : '',
         project: won ? nulls({ name: f.projectName, manager: f.manager, targetDate: f.targetDate, supportUntil: f.supportUntil, budget: f.budget }) : null,
       }));
+      if (files.length) {
+        // Kept on the tender, under the stage it reached; its project shows them too.
+        const problem = await uploadPending(api, 'TENDER', tender.id, files, tender.stage);
+        if (problem) alert(problem);
+      }
       onSaved();
     } catch (err) {
       setError((err as Error).message);
@@ -320,7 +343,8 @@ function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () 
             <>
               {!tender.customerId && (
                 <label className="wide">Customer record for {tender.buyer}
-                  <CustomerSelect customers={customers.data ?? []} value={f.customerId} onChange={(id) => set({ customerId: id })} emptyLabel="Choose… (add under Sales → Customers)" required />
+                  <CustomerSelect customers={customers.data ?? []} value={f.customerId} onChange={(id) => set({ customerId: id })} emptyLabel="Choose…" required
+                    onAddNew={can('sales.manage') ? () => setAddingCustomer(true) : undefined} />
                 </label>
               )}
               <label className="wide">Project name<input value={f.projectName} onChange={(e) => set({ projectName: e.target.value })} required /></label>
@@ -331,11 +355,18 @@ function ResultForm({ tender, onClose, onSaved }: { tender: Tender; onClose: () 
             </>
           )}
           <label className="full">{won ? 'Notes' : 'What led to the tender not being secured'}<textarea rows={3} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+          <PendingFiles files={files} onChange={setFiles} defaultKind={won ? 'AWARD_LETTER' : 'CORRESPONDENCE'}
+            label={won ? 'Award documents (optional)' : 'Documents (optional)'}
+            hint={won ? 'Award letter, your acceptance of award, the contract, performance guarantee, LPO.' : 'Regret letter or evaluation report, if you have one.'} />
         </div>
+        {addingCustomer && (
+          <NewCustomerPanel initialName={tender.buyer} onClose={() => setAddingCustomer(false)}
+            onCreated={(c) => { setAddingCustomer(false); customers.reload(); set({ customerId: c.id }); }} />
+        )}
         {won ? <p className="muted">Marking the tender won creates its project at the design stage, and moves the tender's quotation onto it.</p>
           : <p className="muted">The tender keeps the stage it reached: {label(TENDER_STAGES, tender.stage)}.</p>}
         <ErrorText error={error} />
-        <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save result'}</button></div>
+        <div className="form-actions"><button type="submit" disabled={busy || addingCustomer || pendingTooBig(files)}>{busy ? 'Saving…' : 'Save result'}</button></div>
       </form>
     </Panel>
   );

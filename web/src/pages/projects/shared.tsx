@@ -78,16 +78,19 @@ export function useCustomers() {
   );
 }
 
-export function CustomerSelect({ customers, value, onChange, emptyLabel, required }: {
+export function CustomerSelect({ customers, value, onChange, emptyLabel, required, onAddNew }: {
   customers: CustomerOption[];
   value: string;
   onChange: (id: string) => void;
   emptyLabel: string;
   required?: boolean;
+  /** When given, offers "Add a new customer…", which calls this instead of choosing. */
+  onAddNew?: () => void;
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} required={required}>
+    <select value={value} onChange={(e) => (e.target.value === '__new' ? onAddNew?.() : onChange(e.target.value))} required={required}>
       <option value="">{emptyLabel}</option>
+      {onAddNew && <option value="__new">+ Add a new customer…</option>}
       {customers.filter((c) => c.isActive || c.id === value).map((c) => (
         <option key={c.id} value={c.id}>{c.name} ({c.code})</option>
       ))}

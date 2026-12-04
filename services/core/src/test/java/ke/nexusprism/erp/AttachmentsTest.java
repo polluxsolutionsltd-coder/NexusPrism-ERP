@@ -123,6 +123,14 @@ class AttachmentsTest extends ApiTestSupport {
         JsonNode contract = upload(token, "recordType=CUSTOMER&recordId=" + customerId
                 + "&fileName=framework-agreement.pdf&category=CONTRACT", pdf(), 201);
         assertThat(contract.get("stage").isNull()).isTrue();
+        // KYC documents on the customer; award documents on the tender.
+        upload(token, "recordType=CUSTOMER&recordId=" + customerId
+                + "&fileName=kra-pin.pdf&category=KYC_KRA_PIN", pdf(), 201);
+        upload(token, "recordType=TENDER&recordId=" + tenderId
+                + "&fileName=award.pdf&category=AWARD_LETTER&stage=AWARD", pdf(), 201);
+        upload(token, "recordType=TENDER&recordId=" + tenderId
+                + "&fileName=bond.pdf&category=PERFORMANCE_GUARANTEE", pdf(), 201);
+        assertThat(getJson(token, "/api/v1/attachments?recordType=CUSTOMER&recordId=" + customerId)).hasSize(2);
         // Customers have no stages.
         upload(token, "recordType=CUSTOMER&recordId=" + customerId + "&fileName=a.pdf&stage=DESIGN", pdf(), 422);
         upload(token, "recordType=WAREHOUSE&recordId=" + customerId + "&fileName=a.pdf", pdf(), 422);
