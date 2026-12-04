@@ -304,3 +304,4 @@ fieldset.roles legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.85rem; 
 a.button-link { display: inline-block; padding: 0.55rem 1.1rem; border-radius: 6px; font-weight: 600; text-decoration: none; }
 a.button-link.secondary { background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); }
 a.button-link.secondary:hover { background: var(--np-violet-soft); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }

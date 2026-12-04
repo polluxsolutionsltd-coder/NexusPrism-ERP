@@ -88,7 +88,12 @@ public class AttachmentController {
         SERVICE_CONTRACT("service_contracts", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
         TICKET("service_tickets", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
         MAINTENANCE_VISIT("maintenance_visits", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
-        SERVICE_RETURN("service_returns", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of());
+        SERVICE_RETURN("service_returns", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
+        PRODUCT("products", true, Permissions.ENGINEERING_READ, Permissions.ENGINEERING_MANAGE, List.of()),
+        ENGINEERING_CHANGE("engineering_changes", true, Permissions.ENGINEERING_READ, Permissions.ENGINEERING_MANAGE,
+                List.of()),
+        FIRMWARE_RELEASE("firmware_releases", true, Permissions.ENGINEERING_READ, Permissions.ENGINEERING_MANAGE,
+                List.of());
 
         final String table;
         final boolean perCompany;

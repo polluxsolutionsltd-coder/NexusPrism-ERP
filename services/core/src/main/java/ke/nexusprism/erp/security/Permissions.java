@@ -90,6 +90,13 @@ public final class Permissions {
     /** See the tickets and maintenance visits assigned to them, and work them from the field app. */
     public static final String SERVICE_FIELD = "service.field";
 
+    /** See products, bills of materials, change orders and firmware releases. */
+    public static final String ENGINEERING_READ = "engineering.read";
+    /** Create products, draft BOM revisions, raise change orders and draft firmware releases. */
+    public static final String ENGINEERING_MANAGE = "engineering.manage";
+    /** Approve change orders and release or withdraw firmware. */
+    public static final String ENGINEERING_APPROVE = "engineering.approve";
+
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, ROLES_MANAGE, AUDIT_READ,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
@@ -100,11 +107,12 @@ public final class Permissions {
             INVENTORY_READ, INVENTORY_MANAGE, INVENTORY_ADJUST,
             HR_READ, HR_MANAGE, HR_REQUEST, LEAVE_APPROVE, PAYROLL_READ, PAYROLL_MANAGE, PAYROLL_APPROVE,
             SERVICE_READ, SERVICE_MANAGE, SERVICE_FIELD,
+            ENGINEERING_READ, ENGINEERING_MANAGE, ENGINEERING_APPROVE,
             ETIMS_MANAGE);
 
     public static final List<String> READ_ONLY = List.of(
             USERS_READ, ENTITIES_READ, ROLES_READ, ACCOUNTING_READ, SALES_READ, PURCHASING_READ,
-            PROJECTS_READ, INVENTORY_READ, SERVICE_READ);
+            PROJECTS_READ, INVENTORY_READ, SERVICE_READ, ENGINEERING_READ);
 
     private Permissions() {
     }
