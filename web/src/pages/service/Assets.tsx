@@ -5,7 +5,7 @@ import { qs } from '../../api';
 import { Empty, ErrorText, Loading, PageHeader, Panel, StatusTag } from '../../components/ui';
 import { Attachments } from '../../components/Attachments';
 import { CustomerSelect, useCustomers } from '../projects/shared';
-import { ASSET_CATEGORIES, ASSET_STATUSES, CONTRACT_KINDS, label, type Asset, type AssetDetail } from './types';
+import { ASSET_CATEGORIES, ASSET_STATUSES, CONTRACT_KINDS, MAINTENANCE_KINDS, PRIORITIES, TICKET_STATUSES, label, type Asset, type AssetDetail, type MaintenancePlan, type ServiceReturn, type Ticket, type Visit } from './types';
 
 const STATUS_TAG: Record<string, string> = { ACTIVE: 'ACTIVE', UNDER_REPAIR: 'ON_HOLD', RETIRED: 'INACTIVE' };
 
@@ -106,6 +106,7 @@ function AssetView({ id, onChanged }: { id: string; onChanged: () => void }) {
           ))}
         </ul>
       )}
+      <AssetHistory assetId={a.id} entityId={a.legalEntityId} />
       <Attachments recordType="ASSET" recordId={a.id} manage={can('service.manage')} intro="Photos, manuals, datasheets and configuration backups." />
       <ErrorText error={error} />
       {can('service.manage') && (
@@ -175,5 +176,41 @@ function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose: () => 
         <div className="form-actions"><button type="submit">Save asset</button></div>
       </form>
     </Panel>
+  );
+}
+
+/** Maintenance plans, recent visits, tickets and returns for one asset. */
+function AssetHistory({ assetId, entityId }: { assetId: string; entityId: string }) {
+  const { api } = useSession();
+  const h = useLoad(() => Promise.all([
+    api.get<MaintenancePlan[]>(`/api/v1/service/maintenance/plans?entityId=${entityId}&assetId=${assetId}`),
+    api.get<Visit[]>(`/api/v1/service/maintenance/visits?entityId=${entityId}&assetId=${assetId}`),
+    api.get<Ticket[]>(`/api/v1/service/tickets?entityId=${entityId}&assetId=${assetId}&view=ALL`),
+    api.get<ServiceReturn[]>(`/api/v1/service/returns?entityId=${entityId}&assetId=${assetId}`),
+  ]), [assetId]);
+  if (h.error) return <ErrorText error={h.error} />;
+  if (!h.data) return <Loading />;
+  const [plans, visits, tickets, returns] = h.data;
+  return (
+    <>
+      <h4 className="group-title">Maintenance and calibration</h4>
+      {plans.length === 0 ? <p className="inline-note">No plans.</p> : (
+        <ul className="plain">
+          {plans.map((p) => <li key={p.id}>{p.title} · {label(MAINTENANCE_KINDS, p.kind)} every {p.intervalMonths} months · next due {p.nextDue}{p.overdue && <span className="tag tone-bad">overdue</span>}{!p.isActive && <span className="tag tone-neutral">off</span>}</li>)}
+        </ul>
+      )}
+      {visits.length > 0 && (
+        <ul className="plain">
+          {visits.slice(0, 5).map((v) => <li key={v.id}>{v.number} · {v.title} · {v.status === 'DONE' ? `done ${v.doneOn}, ${(v.result ?? '').toLowerCase()}${v.certificateRef ? `, ${v.certificateRef}` : ''}` : `${v.status.toLowerCase()} for ${v.scheduledFor}`}</li>)}
+        </ul>
+      )}
+      <h4 className="group-title">Tickets and returns</h4>
+      {tickets.length === 0 && returns.length === 0 ? <p className="inline-note">None.</p> : (
+        <ul className="plain">
+          {tickets.slice(0, 10).map((t) => <li key={t.id}><a href={`#/service/tickets/${t.id}`}>{t.number}</a> · {t.subject} · {label(PRIORITIES, t.priority)} · {label(TICKET_STATUSES, t.status)}</li>)}
+          {returns.map((r) => <li key={r.id}><a href={`#/service/returns/${r.id}`}>{r.number}</a> · {r.fault} · received {r.receivedOn}</li>)}
+        </ul>
+      )}
+    </>
   );
 }

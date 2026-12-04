@@ -86,7 +86,9 @@ public class AttachmentController {
         EMPLOYEE("staff", true, Permissions.HR_READ, Permissions.HR_MANAGE, List.of()),
         ASSET("service_assets", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
         SERVICE_CONTRACT("service_contracts", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
-        TICKET("service_tickets", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of());
+        TICKET("service_tickets", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
+        MAINTENANCE_VISIT("maintenance_visits", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of()),
+        SERVICE_RETURN("service_returns", true, Permissions.SERVICE_READ, Permissions.SERVICE_MANAGE, List.of());
 
         final String table;
         final boolean perCompany;

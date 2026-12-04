@@ -217,8 +217,12 @@ public class AssetController {
 
     /** Whether tickets or other service records point at it. */
     boolean inUseElsewhere(UUID id) {
-        return jdbc.sql("SELECT count(*) > 0 FROM service_tickets WHERE asset_id = :id").param("id", id)
-                .query(Boolean.class).single();
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM service_tickets WHERE asset_id = :id)
+                    OR EXISTS (SELECT 1 FROM maintenance_plans WHERE asset_id = :id)
+                    OR EXISTS (SELECT 1 FROM maintenance_visits WHERE asset_id = :id)
+                    OR EXISTS (SELECT 1 FROM service_returns WHERE asset_id = :id)
+                """).param("id", id).query(Boolean.class).single();
     }
 
     /**
