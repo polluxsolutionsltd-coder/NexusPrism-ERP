@@ -77,6 +77,7 @@ public class RoleController {
             throw new ApiException(HttpStatus.CONFLICT, "There is already a role with the code " + code
                     + ". Pick another name or code, or edit that role");
         }
+        place(id, r);
         audit.record(AuthenticatedUser.userId(), "ROLE_CREATED", "role", id, Map.of("code", code, "permissions", perms));
         return roles.findById(id).orElseThrow();
     }
@@ -87,16 +88,24 @@ public class RoleController {
     @Transactional
     public RoleRepository.Role update(@PathVariable UUID id, @Valid @RequestBody RoleRequest r) {
         RoleRepository.Role current = find(id);
+        List<String> perms;
         if (current.code().equals(RoleRepository.ADMIN)) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
-                    "The group administrator role always has full access and cannot be changed."
-                            + " To give someone less, give them a department role instead");
+            // Its title, job description and department can change, never its access.
+            if (!new java.util.HashSet<>(r.permissions()).equals(new java.util.HashSet<>(current.permissions()))) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "The group administrator role always has full access and cannot be narrowed."
+                                + " To give someone less, give them a department role instead");
+            }
+            perms = current.permissions();
+        } else {
+            // Someone may take away access they do not hold themselves, but never grant it.
+            perms = checkedPermissions(r.permissions(), current.permissions());
         }
-        // Someone may take away access they do not hold themselves, but never grant it.
-        List<String> perms = checkedPermissions(r.permissions(), current.permissions());
         roles.update(id, r.name().trim(), blankToNull(r.description()), perms);
-        List<String> added = perms.stream().filter(p -> !current.permissions().contains(p)).toList();
-        List<String> removed = current.permissions().stream().filter(p -> !perms.contains(p)).toList();
+        place(id, r);
+        List<String> kept = perms;
+        List<String> added = kept.stream().filter(p -> !current.permissions().contains(p)).toList();
+        List<String> removed = current.permissions().stream().filter(p -> !kept.contains(p)).toList();
         audit.record(AuthenticatedUser.userId(), "ROLE_UPDATED", "role", id,
                 Map.of("code", current.code(), "added", added, "removed", removed));
         return roles.findById(id).orElseThrow();
@@ -112,6 +121,10 @@ public class RoleController {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Built-in roles cannot be removed. You can change what they may do instead");
         }
+        if (roles.subordinates(id) > 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Other roles report to " + current.name()
+                    + ". Move them under another role first");
+        }
         int holders = roles.holders(id);
         if (holders > 0) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, holders + (holders == 1 ? " person still has" : " people still have")
@@ -119,6 +132,27 @@ public class RoleController {
         }
         roles.delete(id);
         audit.record(AuthenticatedUser.userId(), "ROLE_DELETED", "role", id, Map.of("code", current.code()));
+    }
+
+    /** Puts a role in its department under the role it reports to, refusing loops. */
+    private void place(UUID id, RoleRequest r) {
+        UUID head = r.reportsToId();
+        if (head != null) {
+            if (head.equals(id)) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "A role cannot report to itself");
+            }
+            RoleRepository.Role up = roles.findById(head)
+                    .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "The role it reports to was not found"));
+            // Walk up the chain: this role must not appear above itself.
+            for (int depth = 0; up.reportsToId() != null && depth < 50; depth++) {
+                if (up.reportsToId().equals(id)) {
+                    throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, up.name()
+                            + " already reports (directly or through others) to this role, so it cannot also be its head");
+                }
+                up = roles.findById(up.reportsToId()).orElseThrow();
+            }
+        }
+        roles.place(id, blankToNull(r.department()), head);
     }
 
     private RoleRepository.Role find(UUID id) {
@@ -153,7 +187,8 @@ public class RoleController {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    public record RoleRequest(String code, @NotBlank @Size(max = 80) String name, @Size(max = 500) String description,
-            @NotEmpty List<@NotBlank String> permissions) {
+    /** {@code description} is the job description; {@code reportsToId} is empty for a department head. */
+    public record RoleRequest(String code, @NotBlank @Size(max = 80) String name, @Size(max = 1000) String description,
+            @NotEmpty List<@NotBlank String> permissions, @Size(max = 80) String department, UUID reportsToId) {
     }
 }

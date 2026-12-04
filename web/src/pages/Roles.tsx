@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../session';
 import { useLoad } from '../hooks';
-import { Empty, ErrorText, Panel } from '../components/ui';
+import { Empty, ErrorText, Panel, Tabs } from '../components/ui';
 import { ACCESS_LABEL, accessIn, type Access, type ModuleInfo, type Role } from '../permissions';
 
 const LEVEL_LABEL = { VIEW: 'View', EDIT: 'Edit', APPROVE: 'Approve' } as const;
@@ -32,12 +32,15 @@ export function RolesAndPermissions() {
   const roles = useLoad(() => api.get<Role[]>('/api/v1/roles'), []);
   const [open, setOpen] = useState<Role | 'new' | null>(null);
   const [copyOf, setCopyOf] = useState<Role | null>(null);
+  const [view, setView] = useState<'org' | 'matrix'>('org');
+  const [under, setUnder] = useState<Role | null>(null);
   return (
     <section>
       <div className="panel-head">
-        <h2>Roles and permissions</h2>
-        {manage && !open && <button onClick={() => { setCopyOf(null); setOpen('new'); }}>New role</button>}
+        <h2>Departments, roles and permissions</h2>
+        {manage && !open && <button onClick={() => { setCopyOf(null); setUnder(null); setOpen('new'); }}>New role</button>}
       </div>
+      <Tabs tabs={[['org', 'By department'], ['matrix', 'Permissions table']]} active={view} onSelect={(k) => setView(k as 'org' | 'matrix')} />
       <p className="muted small">
         Each person gets one or more roles, and can do whatever any of their roles allows. Select a role to see exactly what it
         allows{manage ? ' and change it' : ''}. Changes take effect the next time each person signs in.
@@ -48,16 +51,22 @@ export function RolesAndPermissions() {
           key={open === 'new' ? `new-${copyOf?.id ?? ''}` : open.id}
           role={open === 'new' ? undefined : open}
           copyOf={copyOf ?? undefined}
+          under={under ?? undefined}
+          all={roles.data ?? []}
           catalog={catalog}
           readOnly={!manage}
           onClose={() => setOpen(null)}
-          onCopy={(r) => { setCopyOf(r); setOpen('new'); }}
+          onCopy={(r) => { setCopyOf(r); setUnder(null); setOpen('new'); }}
           onSaved={() => { setOpen(null); roles.reload(); }}
         />
       )}
       <ErrorText error={roles.error} />
       {roles.data && roles.data.length === 0 && <Empty>No roles yet.</Empty>}
-      {roles.data && roles.data.length > 0 && (
+      {roles.data && roles.data.length > 0 && view === 'org' && (
+        <OrgChart roles={roles.data} catalog={catalog} manage={manage}
+          onOpen={(r) => setOpen(r)} onAddUnder={(r) => { setCopyOf(null); setUnder(r); setOpen('new'); }} />
+      )}
+      {roles.data && roles.data.length > 0 && view === 'matrix' && (
         <div className="scroll-x">
           <table className="access-matrix">
             <thead>
@@ -86,8 +95,8 @@ export function RolesAndPermissions() {
   );
 }
 
-function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved }: {
-  role?: Role; copyOf?: Role; catalog: ModuleInfo[]; readOnly: boolean;
+function RoleEditor({ role, copyOf, under, all, catalog, readOnly, onClose, onCopy, onSaved }: {
+  role?: Role; copyOf?: Role; under?: Role; all: Role[]; catalog: ModuleInfo[]; readOnly: boolean;
   onClose: () => void; onCopy: (r: Role) => void; onSaved: () => void;
 }) {
   const { api, can } = useSession();
@@ -95,8 +104,25 @@ function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved 
   const [name, setName] = useState(role?.name ?? (copyOf ? `${copyOf.name} (copy)` : ''));
   const [description, setDescription] = useState(source?.description ?? '');
   const [perms, setPerms] = useState<Set<string>>(new Set(source?.permissions ?? ['entities.read']));
+  const [department, setDepartment] = useState(role?.department ?? under?.department ?? copyOf?.department ?? '');
+  const [reportsToId, setReportsToId] = useState(role?.reportsToId ?? under?.id ?? copyOf?.reportsToId ?? '');
   const [error, setError] = useState<string | null>(null);
-  const locked = readOnly || role?.code === 'ADMIN';
+  // The administrator's title, job description and place can change; its access cannot.
+  const locked = readOnly;
+  const permsLocked = readOnly || role?.code === 'ADMIN';
+  const head = all.find((r) => r.id === reportsToId);
+  // Roles below this one cannot become its head.
+  const below = new Set<string>();
+  if (role) {
+    let grew = true;
+    below.add(role.id);
+    while (grew) {
+      grew = false;
+      for (const r of all) if (r.reportsToId && below.has(r.reportsToId) && !below.has(r.id)) { below.add(r.id); grew = true; }
+    }
+  }
+  const beyondHead = head && head.code !== 'ADMIN' ? [...perms].filter((p) => !head.permissions.includes(p)) : [];
+  const labelOf = (code: string) => catalog.flatMap((m) => m.permissions).find((p) => p.code === code)?.label ?? code;
   const toggle = (code: string) => {
     const next = new Set(perms);
     if (next.has(code)) next.delete(code); else next.add(code);
@@ -115,7 +141,8 @@ function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved 
     e.preventDefault();
     if (perms.size === 0) { setError('Pick at least one thing this role may do'); return; }
     setError(null);
-    const body = { name: name.trim(), description: description.trim() || null, permissions: [...perms] };
+    const body = { name: name.trim(), description: description.trim() || null, permissions: [...perms],
+      department: department.trim() || null, reportsToId: reportsToId || null };
     try {
       if (role) await api.put(`/api/v1/roles/${role.id}`, body);
       else await api.post('/api/v1/roles', body);
@@ -137,22 +164,36 @@ function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved 
   return (
     <Panel title={role ? role.name : 'New role'} onClose={onClose}>
       <form onSubmit={submit} className="stack">
-        {role?.code === 'ADMIN' && <p className="inline-note">The group administrator can do everything, in every company. This role cannot be narrowed: give people a department role instead.</p>}
+        {role?.code === 'ADMIN' && <p className="inline-note">The group administrator can do everything, in every company. You can rename it and change its job description, but not narrow its access: give people a department role instead.</p>}
         {readOnly && role?.code !== 'ADMIN' && <p className="inline-note">Only administrators can change roles.</p>}
         <div className="grid-form">
-          <label className="wide">Role name<input value={name} onChange={(e) => setName(e.target.value)} disabled={locked} required maxLength={80} /></label>
+          <label className="wide">Role title<input value={name} onChange={(e) => setName(e.target.value)} disabled={locked} required maxLength={80} /></label>
           {role && <label>Code<input value={role.code} disabled /></label>}
-          <label className="full">What this role is for
-            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} disabled={locked} maxLength={500} placeholder="e.g. Site supervisors: run their projects, cannot approve or see finance" />
+          <label>Department
+            <input value={department} onChange={(e) => setDepartment(e.target.value)} disabled={locked} list="role-departments" placeholder="e.g. Projects" />
+          </label>
+          <datalist id="role-departments">{[...new Set(all.map((r) => r.department).filter(Boolean))].map((d) => <option key={d!} value={d!} />)}</datalist>
+          <label className="wide">Reports to
+            <select value={reportsToId} onChange={(e) => setReportsToId(e.target.value)} disabled={locked}>
+              <option value="">No one: head of the department</option>
+              {all.filter((r) => !below.has(r.id)).map((r) => <option key={r.id} value={r.id}>{r.name}{r.department ? ` (${r.department})` : ''}</option>)}
+            </select>
+          </label>
+          <label className="full">Job description
+            <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={locked} maxLength={1000} placeholder="e.g. Leads work on site, books the team's hours, cannot approve or see finance" />
           </label>
         </div>
+        <h4 className="group-title">Access rights</h4>
+        {beyondHead.length > 0 && (
+          <p className="inline-note">Note: this role can do things its head ({head!.name}) cannot: {beyondHead.map(labelOf).join(', ')}.</p>
+        )}
         {catalog.map((m) => {
           const access = accessIn(m, perms);
           return (
             <div key={m.key} className="perm-module">
               <h4>
                 <span>{m.name} <AccessCell access={access} /></span>
-                {!locked && (
+                {!permsLocked && (
                   <span className="small">
                     <button type="button" className="link" onClick={() => setModule(m, 'none')}>None</button>{' · '}
                     <button type="button" className="link" onClick={() => setModule(m, 'view')}>View only</button>{' · '}
@@ -163,9 +204,9 @@ function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved 
               {m.permissions.map((p) => (
                 <label key={p.code} className="perm-row">
                   <input type="checkbox" checked={perms.has(p.code)} onChange={() => toggle(p.code)}
-                    disabled={locked || (!perms.has(p.code) && !can(p.code))} />
+                    disabled={permsLocked || (!perms.has(p.code) && !can(p.code))} />
                   <span className={`level level-${p.level}`}>{LEVEL_LABEL[p.level]}</span>
-                  <span>{p.label}<small>{p.description}{!can(p.code) && !locked ? ' (you cannot give this: you do not have it yourself)' : ''}</small></span>
+                  <span>{p.label}<small>{p.description}{!can(p.code) && !permsLocked ? ' (you cannot give this: you do not have it yourself)' : ''}</small></span>
                 </label>
               ))}
             </div>
@@ -183,29 +224,46 @@ function RoleEditor({ role, copyOf, catalog, readOnly, onClose, onCopy, onSaved 
   );
 }
 
-/** What the signed-in person can do, by part of the ERP. */
-export function MyAccess() {
-  const { me, catalog } = useSession();
-  const roleNames = me.user.roles.map((c) => c.charAt(0) + c.slice(1).toLowerCase().replaceAll('_', ' ')).join(', ');
+/** Each department with its head at the top and the roles reporting to it underneath. */
+function OrgChart({ roles, catalog, manage, onOpen, onAddUnder }: {
+  roles: Role[]; catalog: ModuleInfo[]; manage: boolean; onOpen: (r: Role) => void; onAddUnder: (r: Role) => void;
+}) {
+  const ids = new Set(roles.map((r) => r.id));
+  const dept = (r: Role) => r.department ?? 'No department';
+  const kids = (h: Role) => roles.filter((r) => r.reportsToId === h.id && dept(r) === dept(h));
+  const departments = [...new Set(roles.map((r) => r.department ?? 'No department'))];
+  const node = (r: Role, isHead: boolean) => (
+    <div key={r.id} className={`org-node${isHead ? ' head' : ''}`}>
+      <button type="button" className="link" onClick={() => onOpen(r)}>{r.name}</button>
+      <span className="muted small"> · {r.users} {r.users === 1 ? 'person' : 'people'}{isHead ? ' · head' : ''}</span>
+      {manage && <> <button type="button" className="link small" onClick={() => onAddUnder(r)}>+ add a role under</button></>}
+      {r.description && <div className="small">{r.description}</div>}
+      <div className="chips">
+        {catalog.map((m) => ({ m, a: accessIn(m, r.permissions) })).filter(({ a }) => a !== 'none').map(({ m, a }) => (
+          <span key={m.key} className="small">{m.name} <AccessCell access={a} /></span>
+        ))}
+      </div>
+      {kids(r).length > 0 && <div className="org-kids">{kids(r).map((k) => node(k, false))}</div>}
+    </div>
+  );
   return (
-    <section>
-      <h2>Your access</h2>
-      <p className="muted small">Your roles: {roleNames || 'none'}. This is what you can do in each part of the ERP.</p>
-      <table>
-        <thead><tr><th>Part of the ERP</th><th>Access</th><th>You can</th></tr></thead>
-        <tbody>
-          {catalog.map((m) => {
-            const mine = m.permissions.filter((p) => me.permissions.includes(p.code));
-            return (
-              <tr key={m.key}>
-                <td>{m.name}</td>
-                <td><AccessCell access={accessIn(m, me.permissions)} /></td>
-                <td className="small">{mine.length ? mine.map((p) => p.label).join(' · ') : <span className="muted">Nothing</span>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
+    <>
+      <p className="muted small">
+        Each department has a head; the roles under it report up to it. Open a role to change its title, job description, department,
+        who it reports to and what it can do in the system.
+      </p>
+      {departments.map((d) => {
+        // Heads: roles in this department whose head is outside it (or who have none).
+        const inDept = roles.filter((r) => (r.department ?? 'No department') === d);
+        const tops = inDept.filter((r) => !r.reportsToId || !ids.has(r.reportsToId)
+          || (roles.find((h) => h.id === r.reportsToId)?.department ?? 'No department') !== d);
+        return (
+          <div key={d} className="org-dept">
+            <h3>{d}</h3>
+            {tops.map((r) => node(r, !r.reportsToId))}
+          </div>
+        );
+      })}
+    </>
   );
 }

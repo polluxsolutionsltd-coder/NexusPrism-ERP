@@ -311,3 +311,21 @@ a.button-link.secondary:hover { background: var(--np-violet-soft); }
 .notice p { margin: 0.25rem 0; }
 .inline-form { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; flex-wrap: wrap; }
 .inline-form input { min-width: 16rem; }
+.profile-head { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; }
+.profile-name { font-size: 1.15rem; }
+.profile-employee { flex: 1; min-width: 18rem; }
+.role-cards, .work-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.6rem; }
+.role-card, .work-tile { border: 1px solid var(--np-border); border-radius: 8px; padding: 0.6rem 0.8rem; background: #fff; }
+.role-card p { margin: 0.35rem 0 0; }
+.work-tile { display: flex; flex-direction: column; gap: 0.3rem; text-decoration: none; color: inherit; }
+.work-tile:hover { border-color: var(--np-violet); }
+.work-tile span:first-child { font-weight: 600; }
+.work-tile small { color: var(--np-muted); }
+.org-dept { border: 1px solid var(--np-border); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 0.75rem; }
+.org-dept h3 { margin: 0 0 0.5rem; }
+.org-node { border-left: 3px solid var(--np-violet-soft); padding: 0.35rem 0 0.35rem 0.7rem; margin: 0.25rem 0; }
+.org-node.head { border-left-color: var(--np-violet); }
+.org-node .org-kids { margin-left: 1.1rem; }
+.org-node button.link { font-weight: 600; font-size: 0.98rem; }
+.org-node .chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.org-node .chips .access { min-width: 0; }

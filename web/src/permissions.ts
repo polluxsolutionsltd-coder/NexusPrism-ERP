@@ -6,6 +6,10 @@ export interface ModuleInfo { key: string; name: string; permissions: Permission
 
 export interface Role {
   id: string;
+  /** The department it belongs to, and the role it reports to (null for the department head). */
+  department: string | null;
+  reportsToId: string | null;
+  reportsToName: string | null;
   code: string;
   name: string;
   description: string | null;
@@ -53,6 +57,7 @@ export const SECTION_MODULES: Record<string, string[]> = {
   purchasing: ['purchasing'],
   projects: ['projects'],
   service: ['service'],
+  engineering: ['engineering'],
   inventory: ['inventory'],
   commissions: ['commissions'],
   accounting: ['accounting'],
@@ -66,3 +71,9 @@ export function viewOnly(catalog: ModuleInfo[], sectionKey: string, held: string
   const modules = catalog.filter((m) => keys.includes(m.key));
   return modules.length > 0 && modules.every((m) => accessIn(m, held) === 'view');
 }
+
+/** Where each part of the ERP lives in the main menu. */
+export const MODULE_SECTION: Record<string, string> = {
+  sales: 'sales', purchasing: 'purchasing', projects: 'projects', service: 'service', engineering: 'engineering',
+  inventory: 'inventory', people: 'people', payroll: 'people', commissions: 'commissions', accounting: 'accounting',
+};
