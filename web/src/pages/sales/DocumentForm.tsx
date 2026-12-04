@@ -20,6 +20,8 @@ export interface DocumentFormValues {
   businessLineId: string;
   /** The project the document belongs to, if any. */
   projectId: string;
+  /** The IFRS 15 revenue arrangement an invoice bills, if any. */
+  revenueArrangementId?: string;
   /** A document-specific field, such as the supplier's invoice number on a bill. */
   extra: string;
   lines: LineDraft[];
@@ -59,7 +61,10 @@ export function DocumentForm({
   onSubmit,
   onClose,
   extraFields,
+  revenue = false,
 }: {
+  /** Sales invoices: service periods on lines and the revenue arrangement the invoice bills. */
+  revenue?: boolean;
   title: string;
   partyLabel: string;
   /** API path listing parties as {customer|supplier, balance} rows or plain rows. */
@@ -98,6 +103,13 @@ export function DocumentForm({
     lines: [blankLine()],
     ...initial,
   });
+  const arrangements = useLoad(
+    () => (revenue && v.partyId
+      ? api.get<{ id: string; number: string; title: string; status: string }[]>(`/api/v1/revenue/arrangements?entityId=${entity!.id}&customerId=${v.partyId}`)
+        .then((rows) => rows.filter((a) => a.status !== 'CANCELLED'))
+      : undefined),
+    [entity!.id, v.partyId, revenue],
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<DocumentFormValues>) => setV((cur) => ({ ...cur, ...patch }));
@@ -130,6 +142,7 @@ export function DocumentForm({
         notes: v.notes || null,
         businessLineId: v.businessLineId || null,
         projectId: v.projectId || null,
+        ...(revenue ? { revenueArrangementId: v.revenueArrangementId || null } : {}),
         lines: toRequestLines(v.lines),
       });
     } catch (err) {
@@ -176,6 +189,15 @@ export function DocumentForm({
             </label>
           )}
           <label className="wide">Reference<input value={v.reference} onChange={(e) => set({ reference: e.target.value })} placeholder="Customer PO or tender number" /></label>
+          {revenue && (arrangements.data?.length || v.revenueArrangementId) ? (
+            <label title="Its income waits in deferred revenue and is recognised as the arrangement is delivered">
+              Revenue arrangement
+              <select value={v.revenueArrangementId ?? ''} onChange={(e) => set({ revenueArrangementId: e.target.value })}>
+                <option value="">None</option>
+                {(arrangements.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.number} · {a.title}</option>)}
+              </select>
+            </label>
+          ) : null}
           {extraFields?.(v, set)}
         </div>
         <LineEditor
@@ -187,6 +209,7 @@ export function DocumentForm({
           accountLabel={accountLabel}
           currency={v.currency}
           lineBusinessLineLabel="Same as document"
+          servicePeriods={revenue}
         />
         <label>Notes<textarea rows={2} value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
         <ErrorText error={error} />

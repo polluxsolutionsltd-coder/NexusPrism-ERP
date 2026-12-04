@@ -19,14 +19,32 @@ public final class DocumentMath {
     private DocumentMath() {
     }
 
-    /** A line as entered. {@code accountId} is the income or expense account, if chosen. */
+    /**
+     * A line as entered. {@code accountId} is the income or expense account, if chosen. A sales
+     * line can carry the period a service is delivered over; its income is then recognised over
+     * that period rather than when invoiced.
+     */
     public record LineInput(String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,
-            BigDecimal discountPercent, String taxCode, UUID businessLineId, UUID accountId) {
+            BigDecimal discountPercent, String taxCode, UUID businessLineId, UUID accountId,
+            java.time.LocalDate serviceFrom, java.time.LocalDate serviceTo) {
+
+        public LineInput(String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,
+                BigDecimal discountPercent, String taxCode, UUID businessLineId, UUID accountId) {
+            this(itemCode, description, quantity, unitPrice, discountPercent, taxCode, businessLineId, accountId,
+                    null, null);
+        }
     }
 
     public record Line(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,
             BigDecimal discountPercent, TaxCode taxCode, UUID businessLineId, UUID accountId, BigDecimal netAmount,
-            BigDecimal taxAmount) {
+            BigDecimal taxAmount, java.time.LocalDate serviceFrom, java.time.LocalDate serviceTo) {
+
+        public Line(int lineNo, String itemCode, String description, BigDecimal quantity, BigDecimal unitPrice,
+                BigDecimal discountPercent, TaxCode taxCode, UUID businessLineId, UUID accountId,
+                BigDecimal netAmount, BigDecimal taxAmount) {
+            this(lineNo, itemCode, description, quantity, unitPrice, discountPercent, taxCode, businessLineId,
+                    accountId, netAmount, taxAmount, null, null);
+        }
 
         public BigDecimal grossAmount() {
             return netAmount.add(taxAmount);
@@ -47,7 +65,8 @@ public final class DocumentMath {
         return inputs.stream()
                 .map(l -> l == null || l.businessLineId() != null ? l
                         : new LineInput(l.itemCode(), l.description(), l.quantity(), l.unitPrice(),
-                                l.discountPercent(), l.taxCode(), businessLineId, l.accountId()))
+                                l.discountPercent(), l.taxCode(), businessLineId, l.accountId(), l.serviceFrom(),
+                                l.serviceTo()))
                 .toList();
     }
 
@@ -76,6 +95,13 @@ public final class DocumentMath {
             if (discount.signum() < 0 || discount.compareTo(BigDecimal.valueOf(100)) > 0) {
                 throw unprocessable("Line " + lineNo + " has a discount outside 0 to 100%");
             }
+            if ((in.serviceFrom() == null) != (in.serviceTo() == null)) {
+                throw unprocessable("Line " + lineNo + " needs both the start and the end of its service period");
+            }
+            if (in.serviceFrom() != null && (in.serviceTo().isBefore(in.serviceFrom())
+                    || in.serviceTo().isAfter(in.serviceFrom().plusYears(10)))) {
+                throw unprocessable("Line " + lineNo + ": the service period must end after it starts, within 10 years");
+            }
             TaxCode tax = TaxCode.parse(in.taxCode());
             BigDecimal quantity = in.quantity().setScale(3, RoundingMode.HALF_UP);
             BigDecimal price = in.unitPrice().setScale(4, RoundingMode.HALF_UP);
@@ -83,7 +109,8 @@ public final class DocumentMath {
             BigDecimal net = Money.of(gross.subtract(gross.multiply(discount).movePointLeft(2)));
             BigDecimal vat = Money.of(net.multiply(tax.rate()));
             lines.add(new Line(lineNo++, blankToNull(in.itemCode()), in.description().trim(), quantity, price,
-                    discount.setScale(2, RoundingMode.HALF_UP), tax, in.businessLineId(), in.accountId(), net, vat));
+                    discount.setScale(2, RoundingMode.HALF_UP), tax, in.businessLineId(), in.accountId(), net, vat,
+                    in.serviceFrom(), in.serviceTo()));
             subtotal = subtotal.add(net);
             taxTotal = taxTotal.add(vat);
         }

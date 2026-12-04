@@ -44,6 +44,7 @@ export function Invoices() {
           accountLabel="Income account"
           accountType="INCOME"
           submitLabel="Save draft"
+          revenue
           onClose={() => setMode(null)}
           onSubmit={async (v, body) => {
             const created = await api.post<Invoice>('/api/v1/sales/invoices', {
@@ -74,8 +75,10 @@ export function Invoices() {
             notes: mode.invoice.header.notes ?? '',
             businessLineId: mode.invoice.header.businessLineId ?? '',
             projectId: mode.invoice.header.projectId ?? '',
+            revenueArrangementId: mode.invoice.header.revenueArrangementId ?? '',
             lines: fromServerLines(mode.invoice.lines, mode.invoice.header.businessLineId),
           }}
+          revenue
           onClose={() => setMode({ kind: 'view', id: mode.invoice.header.id })}
           onSubmit={async (v, body) => {
             await api.put(`/api/v1/sales/invoices/${mode.invoice.header.id}`, {
@@ -171,6 +174,7 @@ function InvoiceDetail({ id, onClose, onEdit, onOpen, onChanged }: {
             <div><span>Status</span><StatusTag status={paymentStatus(h)} /></div>
             <div><span>Business line</span>{h.businessLineName ?? 'Not set'}</div>
             {h.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${h.projectId}`}>{h.projectNumber} · {h.projectName}</a></div>}
+            {h.revenueArrangementNumber && <div><span>Revenue arrangement</span><a href={`#/accounting/revenue/${h.revenueArrangementId}`}>{h.revenueArrangementNumber}</a></div>}
             <div><span>Currency</span>{h.currency}{Number(h.exchangeRate) !== 1 && ` at ${Number(h.exchangeRate)}`}</div>
             {h.reference && <div><span>Reference</span>{h.reference}</div>}
             {h.kind === 'INVOICE' && h.status === 'POSTED' && (

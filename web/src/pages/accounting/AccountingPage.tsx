@@ -3,11 +3,13 @@ import { ChartOfAccounts } from './ChartOfAccounts';
 import { Journals } from './Journals';
 import { Reports } from './Reports';
 import { AccountingSettings } from './AccountingSettings';
+import { Revenue } from './Revenue';
 import { useSession } from '../../session';
 
 const TABS: [string, string][] = [
   ['journals', 'Journals'],
   ['reports', 'Reports'],
+  ['revenue', 'Revenue (IFRS 15)'],
   ['chart', 'Chart of accounts'],
   ['settings', 'Settings'],
 ];
@@ -21,6 +23,7 @@ export function AccountingPage({ sub }: { sub?: string }) {
       <Tabs tabs={TABS} active={active} onSelect={(k) => (window.location.hash = `#/accounting/${k}`)} />
       {active === 'journals' && <Journals />}
       {active === 'reports' && <Reports />}
+      {active === 'revenue' && <Revenue />}
       {active === 'chart' && <ChartOfAccounts />}
       {active === 'settings' && <AccountingSettings />}
     </>
