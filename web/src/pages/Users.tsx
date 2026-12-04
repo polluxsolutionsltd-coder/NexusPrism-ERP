@@ -68,8 +68,8 @@ export function UserForm({ user, roles, self, initial, defaultRole, onClose, onS
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const roleList: Role[] = roles.length ? roles : [
-    { id: 'ADMIN', code: 'ADMIN', name: 'Group administrator', description: 'Can see and change everything', permissions: [], system: true, users: 0 },
-    { id: 'VIEWER', code: 'VIEWER', name: 'Read-only viewer', description: 'Can look but not change anything', permissions: [], system: true, users: 0 },
+    { id: 'ADMIN', code: 'ADMIN', name: 'Group administrator', description: 'Can see and change everything', permissions: [], system: true, users: 0, department: null, reportsToId: null, reportsToName: null },
+    { id: 'VIEWER', code: 'VIEWER', name: 'Read-only viewer', description: 'Can look but not change anything', permissions: [], system: true, users: 0, department: null, reportsToId: null, reportsToName: null },
   ];
   // Everything the picked roles allow between them, to show before saving.
   const combined = new Set(roleList.filter((r) => picked.includes(r.code)).flatMap((r) => r.permissions));

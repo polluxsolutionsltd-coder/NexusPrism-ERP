@@ -47,7 +47,12 @@ public class UserController {
         UUID userId = AuthenticatedUser.userId();
         UserRepository.UserSummary user = users.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
-        return new Me(user, users.permissions(userId), AuthenticatedUser.jwt().getClaimAsString("tenant_id"));
+        // Their own roles, with title, department, reporting line and job description, for their profile.
+        List<MyRole> mine = roles.findAll().stream()
+                .filter(r -> user.roles().contains(r.code()))
+                .map(r -> new MyRole(r.code(), r.name(), r.description(), r.department(), r.reportsToName()))
+                .toList();
+        return new Me(user, users.permissions(userId), AuthenticatedUser.jwt().getClaimAsString("tenant_id"), mine);
     }
 
     @GetMapping("/users")
@@ -152,6 +157,9 @@ public class UserController {
     public record NewPassword(@NotBlank @Size(min = 12, max = 128) String password) {
     }
 
-    public record Me(UserRepository.UserSummary user, List<String> permissions, String tenantId) {
+    public record MyRole(String code, String name, String jobDescription, String department, String reportsTo) {
+    }
+
+    public record Me(UserRepository.UserSummary user, List<String> permissions, String tenantId, List<MyRole> roles) {
     }
 }
