@@ -95,6 +95,7 @@ function AssetView({ id, onChanged }: { id: string; onChanged: () => void }) {
         {a.itemCode && <div><span>Item</span>{a.itemCode}</div>}
         {a.installedOn && <div><span>Installed</span>{a.installedOn}</div>}
         {a.warrantyUntil && <div><span>Warranty until</span>{a.warrantyUntil}</div>}
+        {a.deviceId && <div><span>Device id</span><span className="mono">{a.deviceId}</span>{a.health && <> · <a href="#/service/devices">{a.health === 'OK' ? 'healthy' : a.health.toLowerCase()}</a></>}{a.lastSeenAt && <div className="inline-note">Last heard from {new Date(a.lastSeenAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</div>}</div>}
         {a.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${a.projectId}`}>{a.projectNumber}</a>{a.handoverNumber && ` · handover ${a.handoverNumber}`}</div>}
       </div>
       {a.notes && <p className="pre">{a.notes}</p>}

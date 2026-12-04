@@ -238,6 +238,11 @@ public class TicketController {
     @PreAuthorize("hasAuthority('service.manage')")
     @Transactional
     public TicketDetail create(@Valid @RequestBody TicketRequest r) {
+        return open(r);
+    }
+
+    /** Logs a ticket. Callers check access; device monitoring uses it with no signed-in user. */
+    public TicketDetail open(TicketRequest r) {
         entities.require(r.entityId());
         validate(r);
         OffsetDateTime opened = r.openedAt() == null ? OffsetDateTime.now() : r.openedAt();
@@ -282,9 +287,9 @@ public class TicketController {
         if (r.assignedTo() != null) {
             insertUpdate(r.entityId(), id, null, null, null, null, r.assignedTo());
         }
-        audit.record(AuthenticatedUser.userId(), "TICKET_LOGGED", "service_ticket", id,
+        audit.record(AuthenticatedUser.userIdOrNull(), "TICKET_LOGGED", "service_ticket", id,
                 Map.of("number", find(id).number()));
-        return get(id);
+        return detail(id);
     }
 
     /**
@@ -440,9 +445,20 @@ public class TicketController {
         insertUpdate(t.legalEntityId(), id, note, r.hours(), to == null ? null : t.status(), to,
                 reassign ? r.assignedTo() : null, now, fromField);
         if (to != null) {
-            audit.record(AuthenticatedUser.userId(), "TICKET_" + to, "service_ticket", id, Map.of("number", t.number()));
+            audit.record(AuthenticatedUser.userIdOrNull(), "TICKET_" + to, "service_ticket", id,
+                    Map.of("number", t.number()));
         }
         return detail(id);
+    }
+
+    /**
+     * Adds a note from device monitoring. It is not a response to the customer, so it leaves
+     * the response clock and status alone. Callers check access.
+     */
+    public void addMonitoringNote(UUID id, String note, OffsetDateTime at) {
+        Ticket t = find(id);
+        OffsetDateTime when = at.isBefore(t.openedAt()) ? t.openedAt() : at;
+        insertUpdate(t.legalEntityId(), id, note, null, null, null, null, when, false);
     }
 
     // ---- helpers ---------------------------------------------------------------------------

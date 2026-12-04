@@ -82,6 +82,9 @@ export interface Asset {
   status: string;
   notes: string | null;
   contractNumbers: string | null;
+  deviceId: string | null;
+  health: string | null;
+  lastSeenAt: string | null;
 }
 
 export interface ContractRef {
@@ -143,6 +146,9 @@ export interface Contract {
   nextPeriodStart: string | null;
   nextPeriodEnd: string | null;
   nextPeriodAmount: number | null;
+  usageMetric: string | null;
+  usageIncluded: number;
+  usageRate: number | null;
 }
 
 export interface ContractBilling {
@@ -160,7 +166,108 @@ export interface ContractDetail {
   contract: Contract;
   assets: Asset[];
   billings: ContractBilling[];
+  usageBillings: UsageBilling[];
 }
+
+export interface UsageBilling {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  metric: string;
+  quantity: number;
+  included: number;
+  rate: number;
+  amount: number;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
+}
+
+export interface UsagePeriod {
+  contractId: string;
+  contractNumber: string;
+  customerName: string;
+  contractStatus: string;
+  metric: string;
+  periodStart: string;
+  periodEnd: string;
+  ended: boolean;
+  quantity: number;
+  included: number;
+  rate: number;
+  billable: number;
+  amount: number;
+}
+
+export interface UsageRun {
+  invoiced: { contractId: string; contractNumber: string; customerName: string; invoiceId: string; invoiceNumber: string; periods: number; amount: number }[];
+  periodsWithinAllowance: number;
+  skipped: string[];
+}
+
+export interface Device {
+  assetId: string;
+  assetNumber: string;
+  assetName: string | null;
+  customerName: string | null;
+  site: string | null;
+  status: string | null;
+  deviceId: string | null;
+  health: string | null;
+  healthAt: string | null;
+  lastSeenAt: string | null;
+  silent: boolean;
+  openTicketId: string | null;
+  openTicketNumber: string | null;
+  faultsLast7Days: number;
+}
+
+export interface UnknownDevice {
+  deviceId: string;
+  events: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  lastKind: string;
+  lastMessage: string | null;
+}
+
+export interface DeviceEvent {
+  id: number;
+  deviceId: string;
+  assetId: string | null;
+  assetNumber: string | null;
+  externalId: string | null;
+  kind: string;
+  severity: string;
+  code: string | null;
+  message: string | null;
+  metric: string | null;
+  value: number | null;
+  occurredAt: string;
+  receivedAt: string;
+  ticketId: string | null;
+  ticketNumber: string | null;
+  keyName: string | null;
+}
+
+export interface IntegrationKey {
+  id: string;
+  legalEntityId: string;
+  name: string;
+  prefix: string;
+  createdByName: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  revokedByName: string | null;
+  eventsLast7Days: number;
+}
+
+export const HEALTH: [string, string][] = [
+  ['OK', 'Healthy'],
+  ['WARNING', 'Warning'],
+  ['FAULT', 'Fault'],
+];
 
 export interface Invoiced {
   contractId: string;
