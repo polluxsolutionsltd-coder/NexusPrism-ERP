@@ -19,6 +19,8 @@ public final class Permissions {
     /** Create roles and change what each role may do. */
     public static final String ROLES_MANAGE = "roles.manage";
     public static final String AUDIT_READ = "audit.read";
+    /** Make and revoke the keys product platforms use to send device events. */
+    public static final String INTEGRATIONS_MANAGE = "integrations.manage";
 
     /** View the chart of accounts, journals and financial reports. */
     public static final String ACCOUNTING_READ = "accounting.read";
@@ -99,6 +101,7 @@ public final class Permissions {
 
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, ROLES_MANAGE, AUDIT_READ,
+            INTEGRATIONS_MANAGE,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,

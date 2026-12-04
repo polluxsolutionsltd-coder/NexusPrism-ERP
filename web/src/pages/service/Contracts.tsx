@@ -187,6 +187,7 @@ function ContractView({ id, onChanged }: { id: string; onChanged: () => void }) 
         {c.projectNumber && <div><span>Project</span><a href={`#/projects/projects/${c.projectId}`}>{c.projectNumber}</a></div>}
         <div><span>Support hours</span>{label(COVERAGE, c.coverage)}</div>
         <div><span>Maintenance visits a year</span>{c.pmVisitsPerYear}</div>
+        {c.usageMetric && <div><span>Metered usage</span>{Number(c.usageIncluded).toLocaleString('en-KE')} {c.usageMetric} included a period, then {cur} {money(c.usageRate)} each</div>}
         {c.renewedFromNumber && <div><span>Renews</span><a href={`#/service/contracts/${c.renewedFromId}`}>{c.renewedFromNumber}</a></div>}
         {c.renewedToNumber && <div><span>Renewed as</span>{c.renewedToNumber}</div>}
         <div><span>Invoiced so far</span>{cur} {money(c.invoicedToDate)}</div>
@@ -252,6 +253,26 @@ function ContractView({ id, onChanged }: { id: string; onChanged: () => void }) 
             ))}
           </tbody>
         </table>
+      )}
+
+      {(c.usageMetric || d.data.usageBillings.length > 0) && (
+        <>
+          <h4 className="group-title">Usage billed</h4>
+          {d.data.usageBillings.length === 0 ? <p className="inline-note">No period has been billed for usage yet. Usage is billed after each period ends, from Service, Device health.</p> : (
+            <table>
+              <thead><tr><th>Period</th><th className="num">Used</th><th className="num">Included</th><th className="num">Rate</th><th className="num">Before VAT</th><th>Invoice</th></tr></thead>
+              <tbody>
+                {d.data.usageBillings.map((b) => (
+                  <tr key={b.id} className={b.invoiceStatus === 'CANCELLED' ? 'muted' : ''}>
+                    <td>{b.periodStart} to {b.periodEnd}</td><td className="num">{Number(b.quantity).toLocaleString('en-KE')} {b.metric}</td>
+                    <td className="num">{Number(b.included).toLocaleString('en-KE')}</td><td className="num">{money(b.rate)}</td><td className="num">{money(b.amount)}</td>
+                    <td>{b.invoiceNumber ? <><a href="#/sales/invoices">{b.invoiceNumber}</a> <StatusTag status={b.invoiceStatus ?? ''} /></> : <span className="muted">Within allowance</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
       )}
 
       <Attachments recordType="SERVICE_CONTRACT" recordId={c.id} manage={manage} intro="The signed contract, the customer's LPO and renewal letters." />
@@ -339,6 +360,7 @@ function ContractForm({ contract, onClose, onSaved }: { contract?: ContractDetai
     customerId: c?.customerId ?? '', title: c?.title ?? '', kind: c?.kind ?? 'AMC', businessLineId: c?.businessLineId ?? '',
     startDate: c?.startDate ?? today(), endDate: c?.endDate ?? '', amount: c ? String(c.amount) : '', taxCode: c?.taxCode ?? 'B',
     frequency: c?.frequency ?? 'MONTHLY', coverage: c?.coverage ?? 'BUSINESS', pmVisitsPerYear: String(c?.pmVisitsPerYear ?? 0), notes: c?.notes ?? '',
+    usageMetric: c?.usageMetric ?? '', usageIncluded: c?.usageMetric ? String(c.usageIncluded) : '', usageRate: c?.usageRate != null ? String(c.usageRate) : '',
   });
   const [sla, setSla] = useState<Sla>(c?.sla ?? DEFAULT_SLA);
   const [error, setError] = useState<string | null>(null);
@@ -349,6 +371,8 @@ function ContractForm({ contract, onClose, onSaved }: { contract?: ContractDetai
     const body = {
       ...f, entityId: c?.legalEntityId ?? entity!.id, projectId: c?.projectId ?? null, amount: f.amount.replace(/,/g, ''),
       endDate: f.endDate || null, businessLineId: f.businessLineId || null, pmVisitsPerYear: Number(f.pmVisitsPerYear || 0), sla,
+      usageMetric: f.usageMetric.trim() || null, usageIncluded: f.usageMetric.trim() ? f.usageIncluded.replace(/,/g, '') || '0' : null,
+      usageRate: f.usageMetric.trim() ? f.usageRate.replace(/,/g, '') || null : null,
     };
     try {
       const res = c ? await api.put<ContractDetail>(`/api/v1/service/contracts/${c.id}`, body) : await api.post<ContractDetail>('/api/v1/service/contracts', body);
@@ -394,6 +418,9 @@ function ContractForm({ contract, onClose, onSaved }: { contract?: ContractDetai
           </select>
         </label>
         <label>Maintenance visits a year<input inputMode="numeric" value={f.pmVisitsPerYear} onChange={(e) => set({ pmVisitsPerYear: e.target.value.replace(/\D/g, '') })} /></label>
+        <label>Metered usage (optional)<input value={f.usageMetric} onChange={(e) => set({ usageMetric: e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, '') })} placeholder="e.g. weighings" title="What the devices count, as the platform sends it" /></label>
+        {f.usageMetric && <label>Included each period<AmountInput value={f.usageIncluded} onChange={(e) => set({ usageIncluded: e.target.value })} placeholder="0" /></label>}
+        {f.usageMetric && <label>Price per {f.usageMetric.replace(/s$/, '')} above that<AmountInput value={f.usageRate} onChange={(e) => set({ usageRate: e.target.value })} required /></label>}
         <div className="full">
           <table className="compact">
             <thead><tr><th>Priority</th><th>Respond within (hours)</th><th>Resolve within (hours)</th></tr></thead>

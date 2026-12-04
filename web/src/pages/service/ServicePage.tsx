@@ -5,6 +5,7 @@ import { Assets } from './Assets';
 import { Tickets } from './Tickets';
 import { Maintenance } from './Maintenance';
 import { Returns } from './Returns';
+import { Devices } from './Devices';
 
 const TABS: [string, string][] = [
   ['tickets', 'Helpdesk'],
@@ -12,6 +13,7 @@ const TABS: [string, string][] = [
   ['maintenance', 'Maintenance and calibration'],
   ['returns', 'Returns (RMA)'],
   ['assets', 'Installed base'],
+  ['devices', 'Device health'],
 ];
 
 export function ServicePage({ sub }: { sub?: string }) {
@@ -26,6 +28,7 @@ export function ServicePage({ sub }: { sub?: string }) {
       {active === 'maintenance' && <Maintenance />}
       {active === 'returns' && <Returns />}
       {active === 'assets' && <Assets />}
+      {active === 'devices' && <Devices />}
     </>
   );
 }

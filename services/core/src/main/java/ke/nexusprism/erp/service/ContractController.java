@@ -77,7 +77,7 @@ public class ContractController {
             int responseNormal, int resolveNormal, int responseLow, int resolveLow, int pmVisitsPerYear,
             String status, String state, boolean endsSoon, UUID renewedFromId, String renewedFromNumber,
             String renewedToNumber, String notes, int assetCount, BigDecimal invoicedToDate,
-            LocalDate lastInvoicedEnd) {
+            LocalDate lastInvoicedEnd, String usageMetric, BigDecimal usageIncluded, BigDecimal usageRate) {
     }
 
     public record Contract(UUID id, UUID legalEntityId, String number, UUID customerId, String customerName,
@@ -86,20 +86,23 @@ public class ContractController {
             String frequency, BigDecimal annualValue, String coverage, Sla sla, int pmVisitsPerYear, String status,
             String state, boolean endsSoon, UUID renewedFromId, String renewedFromNumber, String renewedToNumber,
             String notes, int assetCount, BigDecimal invoicedToDate, LocalDate nextPeriodStart,
-            LocalDate nextPeriodEnd, BigDecimal nextPeriodAmount) {
+            LocalDate nextPeriodEnd, BigDecimal nextPeriodAmount, String usageMetric, BigDecimal usageIncluded,
+            BigDecimal usageRate) {
     }
 
     public record Billing(UUID id, UUID invoiceId, String invoiceNumber, String invoiceStatus, LocalDate invoiceDate,
             LocalDate periodStart, LocalDate periodEnd, BigDecimal amount) {
     }
 
-    public record ContractDetail(Contract contract, List<AssetController.Asset> assets, List<Billing> billings) {
+    public record ContractDetail(Contract contract, List<AssetController.Asset> assets, List<Billing> billings,
+            List<UsageController.UsageBilling> usageBillings) {
     }
 
     public record ContractRequest(@NotNull UUID entityId, @NotNull UUID customerId, @NotBlank String title,
             String kind, UUID businessLineId, UUID projectId, @NotNull LocalDate startDate, LocalDate endDate,
             @NotNull BigDecimal amount, String taxCode, String frequency, String coverage, Sla sla,
-            Integer pmVisitsPerYear, String notes, List<UUID> assetIds) {
+            Integer pmVisitsPerYear, String notes, List<UUID> assetIds, String usageMetric,
+            BigDecimal usageIncluded, BigDecimal usageRate) {
     }
 
     public record AssetsRequest(List<UUID> assetIds) {
@@ -142,7 +145,8 @@ public class ContractController {
                    coalesce((SELECT sum(b.amount) FROM service_contract_billings b WHERE b.contract_id = c.id AND %1$s), 0)
                        AS invoiced_to_date,
                    (SELECT max(b.period_end) FROM service_contract_billings b WHERE b.contract_id = c.id AND %1$s)
-                       AS last_invoiced_end
+                       AS last_invoiced_end,
+                   c.usage_metric, c.usage_included, c.usage_rate
             FROM service_contracts c
             JOIN customers cu ON cu.id = c.customer_id
             LEFT JOIN business_lines bl ON bl.id = c.business_line_id
@@ -162,7 +166,7 @@ public class ContractController {
                 r.pmVisitsPerYear(), r.status(), r.state(), r.endsSoon(), r.renewedFromId(), r.renewedFromNumber(),
                 r.renewedToNumber(), r.notes(), r.assetCount(), r.invoicedToDate(),
                 next == null ? null : next.start(), next == null ? null : next.end(),
-                next == null ? null : next.amount());
+                next == null ? null : next.amount(), r.usageMetric(), r.usageIncluded(), r.usageRate());
     }
 
     @GetMapping
@@ -215,7 +219,7 @@ public class ContractController {
                 .param("id", id)
                 .query(Billing.class)
                 .list();
-        return new ContractDetail(c, covered, billings);
+        return new ContractDetail(c, covered, billings, UsageController.billings(jdbc, id));
     }
 
     @PostMapping
@@ -238,10 +242,11 @@ public class ContractController {
                 INSERT INTO service_contracts (id, tenant_id, legal_entity_id, number, customer_id, title, kind,
                     business_line_id, project_id, start_date, end_date, amount, tax_code, frequency, coverage,
                     response_critical, resolve_critical, response_high, resolve_high, response_normal, resolve_normal,
-                    response_low, resolve_low, pm_visits_per_year, notes, renewed_from_id, created_by)
+                    response_low, resolve_low, pm_visits_per_year, notes, renewed_from_id, created_by, usage_metric,
+                    usage_included, usage_rate)
                 VALUES (:id, :tenant, :entity, :number, :customer, :title, :kind, :businessLine, :project, :start, :end,
                     :amount, :tax, :frequency, :coverage, :rc, :xc, :rh, :xh, :rn, :xn, :rl, :xl, :pm, :notes,
-                    :renewedFrom, :user)
+                    :renewedFrom, :user, :usageMetric, :usageIncluded, :usageRate)
                 """)
                 .params(params(r))
                 .param("id", id)
@@ -277,7 +282,8 @@ public class ContractController {
                        amount = :amount, tax_code = :tax, frequency = :frequency, coverage = :coverage,
                        response_critical = :rc, resolve_critical = :xc, response_high = :rh, resolve_high = :xh,
                        response_normal = :rn, resolve_normal = :xn, response_low = :rl, resolve_low = :xl,
-                       pm_visits_per_year = :pm, notes = :notes
+                       pm_visits_per_year = :pm, notes = :notes, usage_metric = :usageMetric,
+                       usage_included = :usageIncluded, usage_rate = :usageRate
                 WHERE id = :id
                 """)
                 .params(params(r))
@@ -350,7 +356,7 @@ public class ContractController {
                 .param("id", id).query(UUID.class).list();
         var req = new ContractRequest(c.legalEntityId(), c.customerId(), c.title(), c.kind(), c.businessLineId(),
                 c.projectId(), start, end, amount, c.taxCode(), c.frequency(), c.coverage(), c.sla(),
-                c.pmVisitsPerYear(), c.notes(), assetIds);
+                c.pmVisitsPerYear(), c.notes(), assetIds, c.usageMetric(), c.usageIncluded(), c.usageRate());
         validate(req);
         UUID newId = UUID.randomUUID();
         insert(newId, req, id);
@@ -573,6 +579,18 @@ public class ContractController {
                 throw Svc.unprocessable("A response time cannot be longer than its resolution time");
             }
         }
+        String metric = Svc.blankToNull(r.usageMetric());
+        if (metric != null) {
+            if (!metric.matches("^[a-z0-9_.-]{1,40}$")) {
+                throw Svc.unprocessable("A usage metric is 1 to 40 lower-case letters, digits or _ . -, as the platform sends it");
+            }
+            if (r.usageRate() == null || r.usageRate().signum() < 0) {
+                throw Svc.unprocessable("Set the price per unit of usage above what is included");
+            }
+            if (r.usageIncluded() != null && r.usageIncluded().signum() < 0) {
+                throw Svc.unprocessable("Included usage cannot be negative");
+            }
+        }
         if (r.projectId() != null) {
             boolean ok = jdbc.sql("SELECT count(*) > 0 FROM projects WHERE id = :id AND legal_entity_id = :entity")
                     .param("id", r.projectId()).param("entity", r.entityId()).query(Boolean.class).single();
@@ -616,6 +634,10 @@ public class ContractController {
         m.put("xl", s.resolveLow());
         m.put("pm", r.pmVisitsPerYear() == null ? 0 : r.pmVisitsPerYear());
         m.put("notes", Svc.blankToNull(r.notes()));
+        String metric = Svc.blankToNull(r.usageMetric());
+        m.put("usageMetric", metric);
+        m.put("usageIncluded", metric == null || r.usageIncluded() == null ? BigDecimal.ZERO : r.usageIncluded());
+        m.put("usageRate", metric == null ? null : r.usageRate());
         return m;
     }
 }

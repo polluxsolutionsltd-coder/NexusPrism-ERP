@@ -57,7 +57,7 @@ public class AssetController {
             String category, String site, String location, String manufacturer, String model, String serial,
             UUID itemId, String itemCode, UUID projectId, String projectNumber, UUID handoverId, String handoverNumber,
             LocalDate installedOn, LocalDate warrantyUntil, boolean underWarranty, String status, String notes,
-            String contractNumbers) {
+            String contractNumbers, String deviceId, String health, java.time.OffsetDateTime lastSeenAt) {
     }
 
     public record ContractRef(UUID id, String number, String title, String kind, LocalDate startDate,
@@ -91,7 +91,8 @@ public class AssetController {
                    a.notes,
                    (SELECT string_agg(c.number, ', ' ORDER BY c.number)
                       FROM service_contract_assets ca JOIN service_contracts c ON c.id = ca.contract_id
-                     WHERE ca.asset_id = a.id AND %s) AS contract_numbers
+                     WHERE ca.asset_id = a.id AND %s) AS contract_numbers,
+                   a.device_id, a.health, a.last_seen_at
             FROM service_assets a
             JOIN customers cu ON cu.id = a.customer_id
             LEFT JOIN items i ON i.id = a.item_id

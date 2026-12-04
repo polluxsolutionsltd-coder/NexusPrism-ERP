@@ -305,6 +305,12 @@ a.button-link { display: inline-block; padding: 0.55rem 1.1rem; border-radius: 6
 a.button-link.secondary { background: #fff; color: var(--np-violet); border: 1px solid var(--np-violet); }
 a.button-link.secondary:hover { background: var(--np-violet-soft); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }
+
+/* A message that needs the reader to act, such as a key shown once. */
+.notice { border: 1px solid #e0b84a; background: #fff8e1; border-radius: 10px; padding: 0.6rem 0.9rem; margin: 0.5rem 0 1rem; }
+.notice p { margin: 0.25rem 0; }
+.inline-form { display: flex; gap: 0.5rem; align-items: center; margin: 0.75rem 0; flex-wrap: wrap; }
+.inline-form input { min-width: 16rem; }
 .profile-head { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; }
 .profile-name { font-size: 1.15rem; }
 .profile-employee { flex: 1; min-width: 18rem; }
