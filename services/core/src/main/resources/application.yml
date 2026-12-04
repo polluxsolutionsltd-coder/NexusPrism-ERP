@@ -27,6 +27,13 @@ nexusprism:
     enabled: ${NEXUSPRISM_SIGNUP_ENABLED:false}
     trial-days: ${NEXUSPRISM_TRIAL_DAYS:30}
     max-per-hour-per-ip: ${NEXUSPRISM_SIGNUP_RATE:5}
+  billing:
+    # Days after a paid period ends before the workspace turns read-only.
+    grace-days: ${NEXUSPRISM_BILLING_GRACE_DAYS:7}
+    due-days: ${NEXUSPRISM_BILLING_DUE_DAYS:7}
+    trial-plan: ${NEXUSPRISM_TRIAL_PLAN:BUSINESS}
+    # How to pay, shown on every open invoice: bank account, M-Pesa paybill and account number.
+    payment-instructions: ${NEXUSPRISM_PAYMENT_INSTRUCTIONS:}
   demo:
     enabled: ${NEXUSPRISM_DEMO_ENABLED:false}
     admin-password: ${DEMO_ADMIN_PASSWORD:}

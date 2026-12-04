@@ -112,7 +112,7 @@ interface Onboarding {
 
 /** The first steps in a new workspace, until they are done or the checklist is hidden. */
 function GettingStarted() {
-  const { api } = useSession();
+  const { api, can } = useSession();
   const d = useLoad(() => api.get<Onboarding>('/api/v1/onboarding'), []);
   const [hidden, setHidden] = useState(() => localStorage.getItem('nexusprism.onboarding.hidden') === '1');
   if (!d.data || hidden) return null;
@@ -126,7 +126,7 @@ function GettingStarted() {
         <h3>Getting started · {done} of {o.steps.length} done</h3>
         <button className="link" onClick={() => { localStorage.setItem('nexusprism.onboarding.hidden', '1'); setHidden(true); }}>Hide</button>
       </div>
-      {daysLeft !== null && <p className="inline-note">{daysLeft > 0 ? `Your free trial has ${daysLeft} day${daysLeft === 1 ? '' : 's'} left.` : 'Your free trial has ended.'}</p>}
+      {daysLeft !== null && daysLeft > 0 && <p className="inline-note">Your free trial has {daysLeft} day{daysLeft === 1 ? '' : 's'} left.{can('billing.manage') && <> <a href="#/billing">See plans</a></>}</p>}
       <ol>
         {o.steps.map((s) => (
           <li key={s.key} className={s.done ? 'done' : undefined}>

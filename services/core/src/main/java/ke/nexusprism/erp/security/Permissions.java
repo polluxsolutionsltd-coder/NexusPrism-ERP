@@ -21,6 +21,8 @@ public final class Permissions {
     public static final String AUDIT_READ = "audit.read";
     /** Make and revoke the keys product platforms use to send device events. */
     public static final String INTEGRATIONS_MANAGE = "integrations.manage";
+    /** Choose the workspace's plan and see its subscription invoices. */
+    public static final String BILLING_MANAGE = "billing.manage";
 
     /** View the chart of accounts, journals and financial reports. */
     public static final String ACCOUNTING_READ = "accounting.read";
@@ -101,7 +103,7 @@ public final class Permissions {
 
     public static final List<String> ALL = List.of(
             USERS_READ, USERS_MANAGE, ENTITIES_READ, ENTITIES_MANAGE, ROLES_READ, ROLES_MANAGE, AUDIT_READ,
-            INTEGRATIONS_MANAGE,
+            INTEGRATIONS_MANAGE, BILLING_MANAGE,
             ACCOUNTING_READ, ACCOUNTING_POST, ACCOUNTING_MANAGE,
             SALES_READ, SALES_MANAGE, SALES_POST,
             PURCHASING_READ, PURCHASING_MANAGE, PURCHASING_APPROVE, PURCHASING_POST,
