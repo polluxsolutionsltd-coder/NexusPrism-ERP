@@ -65,7 +65,7 @@ export function Contracts() {
             <tbody>
               {list.data.map((c) => (
                 <tr key={c.id} onClick={() => (window.location.hash = `#/service/contracts/${c.id}`)} className={c.id === openId ? 'selected' : ''}>
-                  <td>{c.number}</td>
+                  <td className="nowrap">{c.number}</td>
                   <td>{c.title}<div className="inline-note">{label(CONTRACT_KINDS, c.kind)}</div></td>
                   <td>{c.customerName}</td>
                   <td>{c.startDate} to {c.endDate ?? 'ongoing'}{c.endsSoon && !c.renewedToNumber && <span className="tag tone-bad">ends soon</span>}{c.renewedToNumber && <div className="inline-note">Renewed as {c.renewedToNumber}</div>}</td>

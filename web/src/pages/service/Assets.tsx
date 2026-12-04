@@ -53,12 +53,12 @@ export function Assets() {
             <tbody>
               {list.data.map((a) => (
                 <tr key={a.id} onClick={() => (window.location.hash = `#/service/assets/${a.id}`)} className={a.id === openId ? 'selected' : ''}>
-                  <td>{a.number}</td><td>{a.name}{a.model && <div className="inline-note">{[a.manufacturer, a.model].filter(Boolean).join(' ')}</div>}</td>
+                  <td className="nowrap">{a.number}</td><td>{a.name}{a.model && <div className="inline-note">{[a.manufacturer, a.model].filter(Boolean).join(' ')}</div>}</td>
                   <td>{label(ASSET_CATEGORIES, a.category)}</td><td>{a.customerName}</td>
                   <td>{a.site ?? ''}{a.location && <div className="inline-note">{a.location}</div>}</td>
                   <td>{a.serial ?? ''}</td>
                   <td>{a.warrantyUntil ? <>{a.warrantyUntil} {a.underWarranty ? <span className="tag tone-good">in warranty</span> : <span className="tag tone-neutral">expired</span>}</> : ''}</td>
-                  <td>{a.contractNumbers ?? <span className="muted">None</span>}</td>
+                  <td className="nowrap">{a.contractNumbers ?? <span className="muted">None</span>}</td>
                   <td><StatusTag status={STATUS_TAG[a.status]} /></td>
                 </tr>
               ))}
