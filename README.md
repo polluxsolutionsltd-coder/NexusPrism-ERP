@@ -14,6 +14,11 @@ the first tenant, with one legal entity each.
 > [docs/phase-1.md](docs/phase-1.md), [docs/phase-2.md](docs/phase-2.md),
 > [docs/phase-3.md](docs/phase-3.md), [docs/phase-4.md](docs/phase-4.md) and [docs/phase-5.md](docs/phase-5.md).
 
+## Manuals
+
+User, administrator and installation manuals, the version history, code documentation and backup
+instructions are in [docs/manuals](docs/manuals/README.md).
+
 ## Repository layout
 
 | Path | What it is |
