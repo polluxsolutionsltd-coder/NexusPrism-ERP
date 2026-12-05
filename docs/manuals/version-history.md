@@ -9,7 +9,7 @@ Every change reached `main` through a reviewed pull request (PR) in
 | | |
 |---|---|
 | Build | 5 December 2026, `main` at commit `7284e63` (after PR 42) |
-| Source backup tag | `backup-2026-12-05` (see [code-access-and-backup.md](code-access-and-backup.md)) |
+| Source backup | `code-backup/2026-12-05/` in the project files; GitHub tag `backup-2026-12-05` to be created by the owner (see [code-access-and-backup.md](code-access-and-backup.md)) |
 | Database schema | Flyway migration **V38** (`V38__on_premise_licences.sql`) |
 | Core library version | `0.1.0-SNAPSHOT` (`services/core/build.gradle.kts`) |
 | On-premise version numbers | None issued yet. The first on-premise release will be **1.0.0**, built by the *Release (on-premise)* workflow once Pollux's licence public key is set up |
@@ -120,7 +120,7 @@ Dates are merge dates (UTC).
 
 | PR | Merged | Change |
 |---|---|---|
-| 43 | pending | User manual, administrator manual, installation manual, this version history, code documentation and backup instructions (`docs/manuals/`) |
+| 43 | open | User manual, administrator manual, installation manual, this version history, code documentation and backup instructions (`docs/manuals/`) |
 
 ---
 

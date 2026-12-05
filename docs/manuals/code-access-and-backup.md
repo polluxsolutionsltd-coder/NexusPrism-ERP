@@ -30,7 +30,7 @@ under **Commits** and **Pull requests**. **Code → Download ZIP** downloads the
 git clone https://github.com/polluxsolutionsltd-coder/nexusprism-erp.git
 cd nexusprism-erp
 git log --oneline            # history
-git checkout backup-2026-12-05   # the exact code of this backup
+git checkout 7284e63           # the exact code of this backup (or backup-2026-12-05 once tagged)
 ```
 
 If the repository is made private, sign in first: `gh auth login`, or use a personal access token as the password,
@@ -49,16 +49,34 @@ secrets.
 
 ## 3. Backups made on 5 December 2026
 
-The code at `main` commit `7284e63` (all features up to PR 42) was backed up in three places:
+The code at `main` commit `7284e63a956132d4a2770515c53c6386cbe2854a` (all features up to PR 42) was packed into four
+files:
 
-| # | Backup | Location | Contents |
-|---|---|---|---|
-| 1 | **Git tag** `backup-2026-12-05` | In the GitHub repository (**Tags**) | A permanent pointer to that exact commit. It cannot move when `main` changes |
-| 2 | **GitHub release** "Source code backup 2026-12-05" | <https://github.com/polluxsolutionsltd-coder/nexusprism-erp/releases/tag/backup-2026-12-05> | `nexusprism-erp-source-2026-12-05.zip` and `.tar.gz` (the code), `nexusprism-erp-2026-12-05.bundle` (the whole Git history in one file), and `SHA256SUMS-2026-12-05.txt` |
-| 3 | **Project files copy** | Claude project *POLLUX ERP DEV*, folder `code-backup/2026-12-05/` | The same four files |
+| File | Contents | SHA-256 |
+|---|---|---|
+| `nexusprism-erp-source-2026-12-05.zip` | The code, ready to unzip | `2782dc9881b521b3ce5646d85c42c97ed40417c7f7bc9c909caf1f8520d8abba` |
+| `nexusprism-erp-source-2026-12-05.tar.gz` | The same code as tar.gz | `e3db9b49ddd55b8d95cd72afc28364a03e218e9c7db9e8eff561e50c5d8462dc` |
+| `nexusprism-erp-2026-12-05.bundle` | The whole Git history in one file | `fcb0845be08a46f5c29634e52e198cee4cc6ff385efa85d89c393e98b8bbf6ef` |
+| `SHA256SUMS-2026-12-05.txt` | The checksums above | – |
 
-The tag is deliberately **not** named `v…`: a `v` tag would start the on-premise release workflow, which needs the
-licence public key that is not set up yet.
+Where they are:
+
+| # | Location | Status |
+|---|---|---|
+| 1 | Claude project *POLLUX ERP DEV*, project files folder `code-backup/2026-12-05/` | Done (checksums verified after copying) |
+| 2 | GitHub repository: tag `backup-2026-12-05` and release "Source code backup 2026-12-05" with the four files | **To do by the repository owner** (steps below). The session that prepared this backup is not allowed to create tags or releases on GitHub |
+| 3 | Off-site copy (company cloud drive and an encrypted external drive) | **To do** (see below) |
+
+**Creating the GitHub tag and release (owner, about 2 minutes):**
+
+1. Download the four files from the project files folder `code-backup/2026-12-05/`.
+2. On GitHub, open the repository → **Releases → Draft a new release**.
+3. **Choose a tag** → type `backup-2026-12-05` → **Create new tag on publish**. Set **Target** to the commit
+   `7284e63` (Recent commits → "Merge pull request #42").
+4. Title: `Source code backup 2026-12-05`. Attach the four files. **Publish release**.
+
+Do not name backup tags `v…`: a `v` tag starts the on-premise release workflow, which needs the licence public key
+that is not set up yet.
 
 **Off-site copy (recommended, to do):** download the four files from the release and keep them in a place that does
 not depend on GitHub, for example the company's Google Drive or OneDrive and an encrypted external drive kept in the
@@ -144,4 +162,5 @@ gh release create backup-$DATE nexusprism-erp-source-$DATE.* nexusprism-erp-$DAT
    --title "Source code backup $DATE" --notes "Snapshot of main for backup."
 ```
 
-Then copy the files off-site.
+Pushing tags and creating releases needs the repository owner's GitHub access (or GitHub's web page, as in section
+3). Then copy the files off-site.
